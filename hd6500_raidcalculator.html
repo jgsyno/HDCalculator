@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HD6500 RAID Group Calculator</title>
+<style>
+  :root {
+    --bg:         #F0F2F5;
+    --surface:    #FFFFFF;
+    --surface2:   #F7F8FA;
+    --border:     #DFE1E6;
+    --border2:    #C8CDD6;
+    --text:       #1A1C1F;
+    --muted:      #5C6472;
+    --dim:        #8F97A3;
+    --blue:       #0067E6;
+    --blue-light: #E6F5FF;
+    --blue-mid:   #C2E6FF;
+    --blue-dark:  #003B99;
+    --green:      #26D4AC;
+    --green-light:#F0FFFA;
+    --green-dark: #0D826F;
+    --amber:      #F59E0B;
+    --amber-light:#FFF8E1;
+    --red:        #E53E3E;
+    --red-light:  #FFF0F0;
+    --mono:       ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', monospace;
+    --sans:       -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --radius:     8px;
+    --radius-sm:  5px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .container { max-width: 1000px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .header-logo {
+    width: 32px; height: 32px;
+    background: var(--blue);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 13px; letter-spacing: -0.5px;
+    flex-shrink: 0;
+  }
+  .header-text h1 { font-size: 18px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; }
+  .header-text p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .panel-title {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Inputs */
+  .input-grid { display: grid; gap: 12px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: 1fr 1fr 1fr; }
+  .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+
+  .field label {
+    display: block; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 5px;
+  }
+  .field input, .field select {
+    width: 100%; padding: 7px 10px; font-size: 13px;
+    font-family: var(--sans);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text); outline: none;
+    transition: border-color 0.15s;
+    appearance: none; -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--blue); }
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235C6472' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    padding-right: 30px;
+  }
+
+  /* Alerts */
+  .alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1rem; }
+  .alert {
+    font-size: 12.5px; padding: 9px 13px; border-radius: var(--radius-sm);
+    line-height: 1.5; border-left: 3px solid transparent;
+  }
+  .alert-info  { background: var(--blue-light);  color: var(--blue-dark); border-color: var(--blue); }
+  .alert-ok    { background: var(--green-light); color: var(--green-dark); border-color: var(--green); }
+  .alert-warn  { background: var(--amber-light); color: #92400e; border-color: var(--amber); }
+  .alert-error { background: var(--red-dim);     color: var(--red);   border-color: var(--red); }
+
+  /* Comparison grid */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .compare-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .compare-card-header {
+    padding: 10px 14px;
+    font-size: 12px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .compare-card-header.blue { background: var(--blue); color: #fff; }
+  .compare-card-header.green { background: var(--green-dark); color: #fff; }
+  .compare-card-header .badge {
+    font-size: 10px; font-weight: 500;
+    background: rgba(255,255,255,0.2);
+    padding: 2px 7px; border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+  .compare-card-body { padding: 1rem 1.25rem; }
+
+  /* Stat rows inside compare cards */
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-value { font-size: 13px; font-weight: 500; font-family: var(--mono); color: var(--text); }
+  .stat-value.highlight-blue { color: var(--blue); font-size: 15px; font-weight: 600; }
+  .stat-value.highlight-green { color: var(--green-dark); font-size: 15px; font-weight: 600; }
+  .stat-value.warn { color: var(--amber); }
+
+  /* Per-pool breakdown table */
+  .pool-breakdown { margin-top: 0.75rem; }
+  .pool-breakdown-title { font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  .pool-row { display: flex; gap: 6px; align-items: center; padding: 3px 0; font-size: 12px; color: var(--muted); }
+  .pool-row strong { color: var(--text); font-family: var(--mono); }
+
+  /* Full-width capacity chain table */
+  .chain-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1.25rem; }
+  .chain-header { display: grid; gap: 1px; background: var(--border); }
+  .chain-header-row { display: grid; background: var(--surface2); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--dim);
+    text-align: right; padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  th:first-child { text-align: left; }
+  td {
+    font-size: 12.5px; text-align: right; padding: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono); color: var(--text);
+  }
+  td:first-child { text-align: left; font-family: var(--sans); color: var(--muted); font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  tr.hl td { background: var(--blue-light); }
+  tr.hl td:first-child { color: var(--blue-dark); }
+  tr.hl-green td { background: var(--green-light); }
+  tr.hl-green td:first-child { color: var(--green-dark); }
+
+  /* Footer note */
+  .note {
+    font-size: 11px; color: var(--dim);
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+    line-height: 1.6;
+    background: var(--surface2);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  /* Volume limit warning badge */
+  .vol-badge {
+    display: inline-block; font-size: 10px; font-weight: 500;
+    padding: 2px 7px; border-radius: 20px; margin-left: 6px;
+    vertical-align: middle;
+  }
+  .vol-badge.ok  { background: var(--green-light); color: var(--green-dark); }
+  .vol-badge.warn { background: var(--amber-light); color: #92400e; }
+
+  /* Drive bay */
+  .drive-bay {
+    aspect-ratio: 1/2.6;
+    border-radius: 4px;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 3px;
+    font-size: 9px; font-weight: 600;
+    color: rgba(255,255,255,0.85);
+    font-family: var(--mono);
+    cursor: default;
+    transition: transform 0.1s;
+    position: relative;
+  }
+  .drive-bay:hover { transform: scaleY(1.04); }
+  .drive-bay.unused { background: #3d4754 !important; color: #5a6472; }
+  .drive-bay.parity { background: #C0392B !important; }
+  .legend-item { display:flex;align-items:center;gap:5px; }
+  .legend-swatch { width:14px;height:14px;border-radius:3px;flex-shrink:0; }
+
+  @media (max-width: 640px) {
+    .g3, .g4 { grid-template-columns: 1fr 1fr; }
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">SY</div>
+    <div class="header-text">
+      <h1>HD6500 RAID Group Calculator</h1>
+      <p>60 drive bays &middot; RAID Group vs. Multiple Storage Pools &middot; Raw TB capacity</p>
+    </div>
+  </div>
+
+  <!-- Mode toggle -->
+  <div style="display:flex;gap:6px;margin-bottom:1.25rem;">
+    <button type="button" id="mode-single" onclick="setCalcMode('single')" style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #0067E6;background:#0067E6;color:#fff;">Single RAID Group</button>
+    <button type="button" id="mode-multi"  onclick="setCalcMode('multi')"  style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #C8CDD6;background:#F7F8FA;color:#5C6472;">Multiple RAID Groups</button>
+    <button type="button" id="mode-cache"  onclick="setCalcMode('cache')"  style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #C8CDD6;background:#F7F8FA;color:#5C6472;">SSD Cache Sizing</button>
+  </div>
+
+  <!-- Single mode wrapper -->
+  <div id="single-mode">
+  <div class="panel">
+    <div class="panel-title">Target capacity</div>
+    <div class="input-grid g4" style="margin-bottom:0.75rem;">
+      <div class="field">
+        <label for="targetCapacity">Storage requirement</label>
+        <input type="number" id="targetCapacity" value="" min="1" step="1" placeholder="e.g. 500">
+      </div>
+      <div class="field">
+        <label>Unit</label>
+        <div style="display:flex;gap:6px;margin-top:1px;">
+          <button type="button" id="btn-tib" onclick="setUnit('TiB')" style="flex:1;padding:7px 10px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #0067E6;background:#0067E6;color:#ffffff;">TiB</button>
+          <button type="button" id="btn-tb" onclick="setUnit('TB')" style="flex:1;padding:7px 10px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #C8CDD6;background:#F7F8FA;color:#5C6472;">TB</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="targetDriveSize">Drive size</label>
+        <select id="targetDriveSize">
+          <option value="12">12 TB</option>
+          <option value="20" selected>20 TB</option>
+          <option value="24">24 TB</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="targetRaidType">RAID type</label>
+        <select id="targetRaidType">
+          <option value="1">RAID 5 &mdash; 1 parity drive</option>
+          <option value="2" selected>RAID 6 &mdash; 2 parity drives</option>
+        </select>
+      </div>
+    </div>
+    <div class="input-grid g4" style="margin-bottom:0.75rem;">
+      <div class="field">
+        <label for="targetMaxPerArray">Max drives per array / pool</label>
+        <select id="targetMaxPerArray">
+          <option value="6">6 drives per array</option>
+          <option value="12">12 drives per array</option>
+          <option value="16">16 drives per array</option>
+          <option value="20" selected>20 drives per array</option>
+          <option value="24">24 drives per array</option>
+        </select>
+      </div>
+      <div class="field" style="display:flex;align-items:flex-end;">
+        <div id="target-note" style="font-size:12px;color:var(--muted);padding-bottom:2px;line-height:1.5;"></div>
+      </div>
+    </div>
+    <div id="target-results" style="display:none;">
+      <div class="panel-title" style="margin-top:0.5rem;">Minimum drives needed to meet target @ 80%</div>
+      <div class="input-grid g2" id="target-cards"></div>
+    </div>
+  </div>
+
+  <!-- Divider -->
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:1.25rem;">
+    <div style="flex:1;height:1px;background:var(--border);"></div>
+    <div style="font-size:11px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--dim);">Use results above to configure arrays / pools below</div>
+    <div style="flex:1;height:1px;background:var(--border);"></div>
+  </div>
+
+  <!-- Inputs -->
+  <div class="panel">
+    <div class="panel-title">Configuration</div>
+    <div class="input-grid g4" style="margin-bottom:0.75rem;">
+      <div class="field">
+        <label for="totalDrives">Total drives</label>
+        <input type="number" id="totalDrives" value="60" min="1" max="60" step="1">
+      </div>
+      <div class="field">
+        <label for="driveSize">Drive size</label>
+        <select id="driveSize">
+          <option value="12">12 TB</option>
+          <option value="20" selected>20 TB</option>
+          <option value="24">24 TB</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="raidType">RAID type</label>
+        <select id="raidType">
+          <option value="1">RAID 5 &mdash; 1 parity drive</option>
+          <option value="2" selected>RAID 6 &mdash; 2 parity drives</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="maxPerArray">Max drives per array / pool</label>
+        <select id="maxPerArray">
+          <option value="6">6 drives per array</option>
+          <option value="12">12 drives per array</option>
+          <option value="16">16 drives per array</option>
+          <option value="20" selected>20 drives per array</option>
+          <option value="24">24 drives per array</option>
+        </select>
+      </div>
+    </div>
+    <div class="input-grid g4" style="margin-bottom:0.75rem;">
+      <div class="field" style="display:none;">
+        <label for="numPools">Storage pools (multi-pool mode)</label>
+        <select id="numPools">
+          <option value="2">2 storage pools</option>
+          <option value="3" selected>3 storage pools</option>
+          <option value="4">4 storage pools</option>
+          <option value="5">5 storage pools</option>
+        </select>
+      </div>
+    </div>
+    <div id="config-summary" style="font-size:12px;color:var(--muted);line-height:1.6;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;"></div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alerts" id="alert-box"></div>
+
+  <!-- Comparison -->
+  <div class="compare-grid" id="compare-grid">
+    <div class="compare-card">
+      <div class="compare-card-header blue">
+        RAID Group
+        <span class="badge">1 large volume</span>
+      </div>
+      <div class="compare-card-body" id="rg-body"></div>
+    </div>
+    <div class="compare-card">
+      <div class="compare-card-header green">
+        Multiple Storage Pools
+        <span class="badge" id="mp-badge">— volumes</span>
+        <span style="font-size:10px;opacity:0.75;margin-left:4px;" id="mp-pools-note"></span>
+      </div>
+      <div class="compare-card-body" id="mp-body"></div>
+    </div>
+  </div>
+
+  <!-- Capacity chain comparison -->
+  <div class="chain-panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Capacity step</th>
+          <th>RAID Group</th>
+          <th>Multi-Pool (total)</th>
+          <th>Multi-Pool (per pool)</th>
+        </tr>
+      </thead>
+      <tbody id="chain-body"></tbody>
+    </table>
+    <p class="note" id="footnote"></p>
+  </div>
+
+  <!-- Drive Bay Visualizer -->
+  <div class="panel">
+    <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>Drive Bay Visualizer &mdash; HD6500 (60 bays)</span>
+      <div style="display:flex;gap:6px;">
+        <button class="viz-btn active" data-mode="rg" onclick="setVizMode('rg')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--blue);color:#fff;font-family:var(--sans);font-weight:500;">RAID Group</button>
+        <button class="viz-btn" data-mode="mp" onclick="setVizMode('mp')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--muted);font-family:var(--sans);font-weight:500;">Multi-Pool</button>
+      </div>
+    </div>
+    <div id="viz-legend" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;font-size:12px;"></div>
+    <div id="viz-chassis" style="background:#2E3742;border-radius:8px;padding:14px 10px;overflow-x:auto;transition:box-shadow 0.2s,border 0.2s;">
+      <div id="viz-volume-label" style="display:none;text-align:center;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#0067E6;margin-bottom:8px;"></div>
+      <div id="viz-grid" style="display:grid;grid-template-columns:repeat(15,1fr);gap:4px;min-width:600px;"></div>
+    </div>
+    <p style="font-size:11px;color:var(--dim);margin-top:8px;">Red drives = parity. Each color group = one RAID array (RAID Group mode) or one storage pool (Multi-Pool mode). Gray = unused bay.</p>
+    <div id="viz-summary" style="margin-top:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:13px;"></div>
+  </div>
+
+  </div><!-- end single-mode -->
+
+  <!-- Multi RAID Group mode -->
+  <div id="multi-mode" style="display:none;">
+
+    <div style="display:flex;justify-content:flex-end;margin-bottom:1rem;">
+      <button type="button" onclick="addExpansion()" id="btn-add-exp" style="font-size:12px;padding:6px 16px;cursor:pointer;border-radius:5px;border:1px solid #0D826F;background:#0D826F;color:#fff;font-family:inherit;font-weight:500;">+ Add expansion unit</button>
+    </div>
+
+    <div id="unit-sections"></div>
+
+    <!-- Drive bay summary -->
+    <div class="panel" id="multi-bay-summary" style="display:none;">
+      <div class="panel-title">Drive bay summary</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+        <div class="card" style="border-top:3px solid #0067E6;">
+          <div class="card-label">Bays used</div>
+          <div class="card-value" style="color:#0067E6;" id="summary-bays-used">0</div>
+          <div class="card-sub">HDD + hot spares</div>
+        </div>
+        <div class="card" style="border-top:3px solid #8F97A3;">
+          <div class="card-label">Hot spares</div>
+          <div class="card-value" id="summary-hot-spares">0</div>
+          <div class="card-sub">Across all units</div>
+        </div>
+        <div class="card" style="border-top:3px solid #DFE1E6;">
+          <div class="card-label">Empty bays</div>
+          <div class="card-value" id="summary-empty-bays">0</div>
+          <div class="card-sub">Available capacity</div>
+        </div>
+        <div class="card" style="border-top:3px solid #F59E0B;">
+          <div class="card-label">SSD cache drives</div>
+          <div class="card-value" style="color:#D97706;" id="summary-ssds">0</div>
+          <div class="card-sub">From SSD Cache tab</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alerts" id="multi-alerts"></div>
+
+    <div id="multi-results" style="display:none;">
+      <div class="panel">
+        <div class="panel-title">Combined capacity across all RAID groups</div>
+        <div id="multi-total-cards" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem;"></div>
+        <table>
+          <thead><tr><th>Unit / Group</th><th>Drives</th><th>Arrays</th><th>After parity</th><th>After Btrfs</th><th>Usable @ 80%</th><th>Volume size</th></tr></thead>
+          <tbody id="multi-table-body"></tbody>
+          <tfoot id="multi-table-foot" style="font-weight:600;background:var(--surface2);"></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SSD Cache mode -->
+  <div id="cache-mode" style="display:none;">
+    <div class="panel">
+      <div class="panel-title">SSD Cache Sizing</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:1rem;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;">
+        Cache is sized against each RAID group&apos;s volume after Btrfs overhead. <strong>Minimum: 2.5%</strong> &middot; <strong>Optimal: 4&ndash;5%</strong> &middot; Max 6 SSD drives per group &middot; SSDs count toward 60-bay limit.
+      </div>
+      <div id="cache-source-note" style="font-size:12px;color:var(--muted);margin-bottom:1rem;"></div>
+      <div id="cache-groups"></div>
+    </div>
+    <div class="alerts" id="cache-bay-alerts"></div>
+    <div id="cache-results" style="display:none;">
+      <div class="panel">
+        <div class="panel-title">Cache summary</div>
+        <table>
+          <thead><tr><th>RAID Group</th><th>Volume (after Btrfs)</th><th>SSD drives</th><th>Cache size</th><th>Coverage</th><th>Status</th></tr></thead>
+          <tbody id="cache-table-body"></tbody>
+          <tfoot id="cache-table-foot" style="font-weight:600;background:var(--surface2);"></tfoot>
+        </table>
+      </div>
+    </div>
+    <div id="cache-viz-panel" style="display:none;" class="panel">
+      <div class="panel-title">Drive bay visualizer — SSD cache layout</div>
+      <div id="cache-viz-legend" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;font-size:12px;"></div>
+      <div id="cache-viz-grid"></div>
+      <p style="font-size:11px;color:var(--dim);margin-top:8px;">SSD cache and parity drives shown on left. HDD data drives on right. Layout is a visual convention.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const BINARY_DIV  = 1.0995;
+const BTRFS       = 0.05;
+const PERF        = 0.80;
+const MAX_BAYS    = 60;
+const VOL_LIMIT_RAID6_TB  = 1000; // 1 PB in TB
+const VOL_LIMIT_OTHER_TB  = 200;  // TB
+const VOL_LIMIT_RAID6_TIB = (VOL_LIMIT_RAID6_TB / 1.0995).toFixed(2);
+const VOL_LIMIT_OTHER_TIB = (VOL_LIMIT_OTHER_TB  / 1.0995).toFixed(2);
+
+function f2(v) { return v.toFixed(2); }
+function fTB(v) { return f2(v) + ' TB'; }
+function fTiB(v) { return f2(v) + ' TiB'; }
+
+// Compute capacity for a set of arrays in a RAID group or single pool
+// arrays: array of {drives, parity}
+function computeGroup(arrays, driveTB) {
+  var totalDrives = 0, totalData = 0, totalParity = 0;
+  for (var i = 0; i < arrays.length; i++) {
+    totalDrives += arrays[i].drives;
+    totalParity += arrays[i].parity;
+    totalData   += arrays[i].drives - arrays[i].parity;
+  }
+  var rawTB          = totalDrives * driveTB;
+  var afterParityTB  = totalData   * driveTB;
+  var afterParityTiB = afterParityTB / BINARY_DIV;
+  var afterBtrfsTiB  = afterParityTiB * (1 - BTRFS);
+  var at80           = afterBtrfsTiB * PERF;
+  return {
+    totalDrives: totalDrives, totalData: totalData, totalParity: totalParity,
+    rawTB: rawTB, afterParityTB: afterParityTB,
+    afterParityTiB: afterParityTiB, afterBtrfsTiB: afterBtrfsTiB, at80: at80,
+    arrays: arrays
+  };
+}
+
+// Build arrays for a given total drive count, max per array, parity
+function buildArrays(totalDrives, maxPerArray, parityPerArray) {
+  var arrays = [];
+  var remaining = totalDrives;
+  while (remaining > 0) {
+    var d = Math.min(remaining, maxPerArray);
+    arrays.push({ drives: d, parity: parityPerArray });
+    remaining -= d;
+  }
+  return arrays;
+}
+
+// Split drives across pools — each pool contains exactly ONE array
+function splitPools(totalDrives, maxPerArray, parityPerArray) {
+  var raidLabel = parityPerArray === 1 ? 'RAID 5' : 'RAID 6';
+  var poolError = null;
+  var remaining = totalDrives;
+  var pools = [];
+
+  while (remaining > 0) {
+    var poolDrives = Math.min(remaining, maxPerArray);
+    if (poolDrives < parityPerArray + 2) {
+      poolError = 'The remaining ' + poolDrives + ' drive' + (poolDrives > 1 ? 's' : '') + ' cannot form a valid ' + raidLabel + ' array (minimum ' + (parityPerArray + 2) + '). Adjust total drives to a multiple of ' + maxPerArray + '.';
+      break;
+    }
+    var arrays = buildArrays(poolDrives, maxPerArray, parityPerArray);
+    pools.push({ drives: poolDrives, arrays: arrays });
+    remaining -= poolDrives;
+  }
+
+  return { pools: pools, error: poolError };
+}
+
+function statRow(label, value, cls) {
+  return '<div class="stat-row"><span class="stat-label">' + label + '</span><span class="stat-value' + (cls ? ' ' + cls : '') + '">' + value + '</span></div>';
+}
+
+function calc() {
+  var totalDrives  = parseInt(document.getElementById('totalDrives').value) || 0;
+  var driveTB      = parseFloat(document.getElementById('driveSize').value);
+  var parityPerArr = parseInt(document.getElementById('raidType').value);
+  var maxPerArray  = parseInt(document.getElementById('maxPerArray').value);
+  var numPools     = parseInt(document.getElementById('numPools').value);
+  var raidLabel    = parityPerArr === 1 ? 'RAID 5' : 'RAID 6';
+
+  // Clamp
+  if (totalDrives > MAX_BAYS) totalDrives = MAX_BAYS;
+
+  // ── RAID GROUP ──
+  var rgArrays = buildArrays(totalDrives, maxPerArray, parityPerArr);
+  var rg = computeGroup(rgArrays, driveTB);
+  var rgVolLimitTB  = parityPerArr === 2 ? VOL_LIMIT_RAID6_TB  : VOL_LIMIT_OTHER_TB;
+  var rgVolLimitTiB = parityPerArr === 2 ? VOL_LIMIT_RAID6_TIB : VOL_LIMIT_OTHER_TIB;
+  var rgVolLimitLbl = parityPerArr === 2 ? '1,000 TB (1 PB)' : '200 TB';
+  var rgVolExceeds  = rg.afterParityTB > rgVolLimitTB;
+
+  // ── MULTIPLE STORAGE POOLS ──
+  var splitResult = splitPools(totalDrives, maxPerArray, parityPerArr);
+  var pools = splitResult.pools.filter(function(p) { return p.drives > 0; });
+  var poolSplitError = splitResult.error;
+  var unusedDrives = totalDrives - pools.reduce(function(sum, p) { return sum + p.drives; }, 0);
+  var mpTotalRaw = 0, mpTotalData = 0, mpTotalParity = 0;
+  var poolCaps = [];
+  for (var i = 0; i < pools.length; i++) {
+    var pc = computeGroup(pools[i].arrays, driveTB);
+    poolCaps.push(pc);
+    mpTotalRaw    += pc.rawTB;
+    mpTotalData   += pc.totalData;
+    mpTotalParity += pc.totalParity;
+  }
+  var mpTotalAfterParityTB  = mpTotalData * driveTB;
+  var mpTotalAfterParityTiB = mpTotalAfterParityTB / BINARY_DIV;
+  var mpTotalAfterBtrfsTiB  = mpTotalAfterParityTiB * (1 - BTRFS);
+  var mpTotalAt80           = mpTotalAfterBtrfsTiB * PERF;
+  var mpPerPoolAt80         = poolCaps[0].at80; // first pool (representative)
+  var mpVolExceeds = parityPerArr === 1 && poolCaps[0].afterBtrfsTiB > (VOL_LIMIT_OTHER_TB / BINARY_DIV);
+
+  // Config summary
+  document.getElementById('config-summary').innerHTML =
+    raidLabel + ' &middot; ' + rgArrays.length + ' array' + (rgArrays.length > 1 ? 's' : '') + ' in RAID group &middot; ' +
+    totalDrives + ' drives &middot; ' + driveTB + ' TB each<br>' +
+    'Raw: ' + fTB(totalDrives * driveTB) + ' &middot; ' + parityPerArr + ' parity drive' + (parityPerArr > 1 ? 's' : '') + ' per array';
+
+  // Alerts
+  var alerts = '';
+  if (totalDrives > MAX_BAYS) {
+    alerts += '<div class="alert alert-warn">HD6500 supports a maximum of 60 drive bays.</div>';
+  }
+  if (rgArrays.length > 0 && rgArrays[rgArrays.length - 1].drives < parityPerArr + 2) {
+    alerts += '<div class="alert alert-warn">Last RAID array has fewer than the recommended minimum drives for ' + raidLabel + '. Consider adjusting total drives or max per array.</div>';
+  }
+  if (parityPerArr === 1 && rg.afterParityTB > 200) {
+    alerts += '<div class="alert" style="background:var(--red-light);color:var(--red);border-left:3px solid var(--red);">RAID Group single volume (' + fTB(rg.afterParityTB) + ') exceeds 200 TB. DSM requires RAID 6 for volumes over 200 TB — switch to RAID 6.</div>';
+  }
+  if (parityPerArr === 2 && rg.afterBtrfsTiB > 1000) {
+    alerts += '<div class="alert alert-warn">RAID Group single volume (' + fTiB(rg.afterBtrfsTiB) + ') exceeds 1,000 TiB. Certain conditions are required to support a 1 PB volume on the HD6500 — refer to Synology documentation before proceeding.</div>';
+  }
+
+  // Check if any pool exceeds 200 TB
+  var poolsOver200 = parityPerArr === 1 ? poolCaps.filter(function(pc) { return pc.afterParityTB > 200; }) : [];
+  if (poolsOver200.length > 0) {
+    var overList = poolsOver200.map(function(pc) {
+      var poolIdx = poolCaps.indexOf(pc) + 1;
+      return 'Pool ' + poolIdx;
+    }).join(', ');
+    alerts += '<div class="alert" style="background:var(--red-light);color:var(--red);border-left:3px solid var(--red);">Multiple storage pools: ' + overList + ' exceed' + (poolsOver200.length === 1 ? 's' : '') + ' 200 TB. DSM requires RAID 6 for volumes over 200 TB — switch to RAID 6 or reduce drives per array.</div>';
+  }
+  if (poolSplitError) {
+    alerts += '<div class="alert alert-warn">Multi-Pool: ' + poolSplitError + '</div>';
+  }
+  alerts += '<div class="alert alert-info">RAID Group gives you 1 large combined volume via LVM. Multiple storage pools give you ' + pools.length + ' independent volumes with better fault isolation.</div>';
+  document.getElementById('alert-box').innerHTML = alerts;
+
+  // ── RAID GROUP card ──
+  var rgVolBadge = rgVolExceeds
+    ? '<span class="vol-badge warn">Exceeds ' + rgVolLimitLbl + '</span>'
+    : '<span class="vol-badge ok">Within ' + rgVolLimitLbl + '</span>';
+
+  var rgPoolRows = '';
+  for (var i = 0; i < rgArrays.length; i++) {
+    var data = rgArrays[i].drives - rgArrays[i].parity;
+    rgPoolRows += '<div class="pool-row">Array ' + (i+1) + ': <strong>' + rgArrays[i].drives + ' drives</strong>&nbsp;&nbsp;(' + data + ' data + ' + rgArrays[i].parity + ' parity)</div>';
+  }
+
+  document.getElementById('rg-body').innerHTML =
+    statRow('Total arrays', rgArrays.length) +
+    statRow('Total drives', totalDrives) +
+    statRow('Raw capacity', fTB(rg.rawTB)) +
+    statRow('After parity', fTB(rg.afterParityTB)) +
+    statRow('After binary conversion', fTiB(rg.afterParityTiB)) +
+    statRow('After 5% Btrfs overhead', fTiB(rg.afterBtrfsTiB)) +
+    '<div class="stat-row"><span class="stat-label" style="color:var(--blue-dark);font-weight:500;">Usable @ 80% threshold</span><span class="stat-value highlight-blue">' + fTiB(rg.at80) + '</span></div>' +
+    '<div class="pool-breakdown"><div class="pool-breakdown-title">Array breakdown</div>' + rgPoolRows + '</div>';
+
+  // ── MULTI-POOL card ──
+  document.getElementById('mp-badge').textContent = pools.length + ' volume' + (pools.length > 1 ? 's' : '');
+  document.getElementById('mp-pools-note').textContent = '1 array per pool';
+
+  var mpVolBadge = mpVolExceeds
+    ? '<span class="vol-badge warn">Per-pool &gt; 200 TB</span>'
+    : '<span class="vol-badge ok">Within 200 TB</span>';
+
+  var mpPoolRows = '';
+  for (var i = 0; i < poolCaps.length; i++) {
+    mpPoolRows += '<div class="pool-row">Pool ' + (i+1) + ': <strong>' + pools[i].drives + ' drives</strong>&nbsp;&mdash;&nbsp;' + fTiB(poolCaps[i].afterParityTiB) + ' volume&nbsp;&middot;&nbsp;' + fTiB(poolCaps[i].at80) + ' @ 80%</div>';
+  }
+
+  document.getElementById('mp-body').innerHTML =
+    statRow('Storage pools', numPools) +
+    statRow('Drives per pool', pools.map(function(p,i){ return 'Pool '+(i+1)+': '+p.drives; }).join(' &nbsp;|&nbsp; ')) +
+    statRow('Total raw capacity', fTB(mpTotalRaw)) +
+    statRow('After parity (total)', fTB(mpTotalAfterParityTB)) +
+    statRow('After binary conversion', fTiB(mpTotalAfterParityTiB)) +
+    statRow('After 5% Btrfs overhead', fTiB(mpTotalAfterBtrfsTiB)) +
+    statRow('Total usable @ 80%', fTiB(mpTotalAt80)) +
+    statRow('Volume size per pool (100%)' + mpVolBadge, fTiB(poolCaps[0].afterBtrfsTiB)) +
+    '<div class="stat-row"><span class="stat-label" style="color:var(--green-dark);font-weight:500;">Volume size per pool @ 80%</span><span class="stat-value highlight-green">' + fTiB(poolCaps[0].at80) + '</span></div>' +
+    '<div class="pool-breakdown"><div class="pool-breakdown-title">Per-pool breakdown</div>' + mpPoolRows + '</div>';
+
+  // ── Capacity chain comparison table ──
+  var mpRepCap = poolCaps[0]; // use first pool as representative
+  document.getElementById('chain-body').innerHTML =
+    '<tr><td>Raw storage</td><td>' + fTB(rg.rawTB) + '</td><td>' + fTB(mpTotalRaw) + '</td><td>' + fTB(mpRepCap.rawTB) + '</td></tr>' +
+    '<tr><td>After parity (' + parityPerArr + ' per array)</td><td>' + fTB(rg.afterParityTB) + '</td><td>' + fTB(mpTotalAfterParityTB) + '</td><td>' + fTB(mpRepCap.afterParityTB) + '</td></tr>' +
+    '<tr><td>Binary conversion (&divide; 1.0995)</td><td>' + fTiB(rg.afterParityTiB) + '</td><td>' + fTiB(mpTotalAfterParityTiB) + '</td><td>' + fTiB(mpRepCap.afterParityTiB) + '</td></tr>' +
+    '<tr><td>After 5% Btrfs overhead</td><td>' + fTiB(rg.afterBtrfsTiB) + '</td><td>' + fTiB(mpTotalAfterBtrfsTiB) + '</td><td>' + fTiB(mpRepCap.afterBtrfsTiB) + '</td></tr>' +
+    '<tr class="hl-green"><td><strong>Single volume size (after Btrfs)</strong></td><td><strong>' + fTiB(rg.afterBtrfsTiB) + '</strong> (1 volume)</td><td><strong>' + fTiB(mpTotalAfterBtrfsTiB) + '</strong> (sum)</td><td><strong>' + fTiB(mpRepCap.afterBtrfsTiB) + '</strong> per volume</td></tr>' +
+    '<tr class="hl"><td><strong>Usable @ 80% threshold</strong></td><td><strong>' + fTiB(rg.at80) + '</strong></td><td><strong>' + fTiB(mpTotalAt80) + '</strong></td><td><strong>' + fTiB(mpRepCap.at80) + '</strong></td></tr>';
+
+  // ── Viz summary ──
+  document.getElementById('viz-summary').innerHTML =
+    '<span style="color:var(--blue);font-weight:600;">RAID Group @ 80%: ' + fTiB(rg.at80) + ' (1 volume)</span>' +
+    '<span style="margin:0 12px;color:var(--border2);">|</span>' +
+    '<span style="color:var(--green-dark);font-weight:600;">Multi-Pool @ 80%: ' + fTiB(mpTotalAt80) + ' total &nbsp;&middot;&nbsp; ' + fTiB(mpRepCap.at80) + ' per pool (' + numPools + ' volumes)</span>';
+
+  document.getElementById('footnote').textContent =
+    'RAID Group combines all arrays via LVM into one large volume. Multiple storage pools create independent volumes — fault tolerance is isolated per pool. ' +
+    'Binary conversion: TB \u00f7 1.0995. Btrfs overhead: 5%. 80% DSM performance threshold applied. ' +
+    'Max single volume: 1 PB for RAID 6 groups; 200 TB otherwise. ' +
+    'Capacity figures are calculated values \u2014 actual usable capacity may vary based on filesystem metadata and configuration.';
+
+  // Store state for visualizer
+  lastState = { totalDrives: totalDrives, rgArrays: rgArrays, pools: pools, parityPerArr: parityPerArr };
+  updateViz();
+}
+
+// ── DRIVE BAY COLORS ──
+// RAID Group: one color per RAID array
+// Multi-Pool: one color per pool (cycling through pool colors), red for parity
+var ARRAY_COLORS = [
+  '#0067E6', // blue
+  '#0D826F', // green
+  '#6C3ADB', // purple
+  '#D97706', // amber
+  '#0891B2', // cyan
+  '#BE185D', // pink
+  '#065F46', // emerald
+  '#92400E', // brown
+];
+var POOL_COLORS = [
+  '#0067E6', '#0D826F', '#6C3ADB', '#D97706', '#0891B2'
+];
+
+// HD6500 bay layout: 15 columns x 4 rows
+// The physical numbering from the diagram goes column by column, bottom to top
+// Col 1: bays 1,2,3,4 (bottom to top) ... Col 15: bays 57,58,59,60
+// Grid display: row 0 = top row (bays 57,53,49,...,1), row 3 = bottom (bays 60,56,...,4)
+// We'll map grid position [row][col] to bay number
+function bayNumber(row, col) {
+  // col 0..14 (left=col14=bay57..60, right=col0=bay1..4)
+  // Each col has 4 bays. Col index from right = col
+  // Bay numbers: col c from right -> bays (c*4+1)..(c*4+4), bottom row=+0, next=+1 etc
+  // But display has col 0 on RIGHT (bay 1-4), col 14 on LEFT (bay 57-60)
+  // row 0 = top, row 3 = bottom
+  // From diagram: top row has bays 57,53,49,45,41,37,33,29,25,21,17,13,9,5,1 (left to right)
+  // So col 0 (leftmost in display) = bay 57+row_offset, col 14 (rightmost) = bay 1+row_offset
+  // row 0 (top) = highest bay in column, row 3 (bottom) = lowest
+  var colFromRight = 14 - col; // col 0 display = col 14 from right = bay 57..60
+  var baseCol = colFromRight * 4;
+  // row 0=top in display = bay (baseCol + 4 - row) when cols go 4,3,2,1 top to bottom
+  // From diagram col 14 (leftmost): top=57, then 58,59,60 going down? No:
+  // diagram shows col leftmost top row=57, second row=58,third=59,fourth=60
+  // So row 0=57, row1=58, row2=59, row3=60 for leftmost col
+  return baseCol + row + 1;
+}
+
+function renderViz(totalDrives, rgArrays, pools, parityPerArr, viewMode) {
+  var grid = document.getElementById('viz-grid');
+  var legend = document.getElementById('viz-legend');
+  grid.innerHTML = '';
+  legend.innerHTML = '';
+
+  // Build assignment map: bayNumber -> {color, isParity, label}
+  var assignment = {};
+
+  // Assign drives in order bay 1..totalDrives
+  var driveSeq = 1; // current drive being assigned
+
+  if (viewMode === 'rg') {
+    // RAID Group: assign arrays in sequence
+    for (var a = 0; a < rgArrays.length; a++) {
+      var color = ARRAY_COLORS[a % ARRAY_COLORS.length];
+      for (var d = 0; d < rgArrays[a].drives; d++) {
+        var isParity = d >= (rgArrays[a].drives - parityPerArr);
+        assignment[driveSeq] = { color: color, isParity: isParity, group: 'Array ' + (a+1) };
+        driveSeq++;
+      }
+    }
+    // Legend
+    for (var a = 0; a < rgArrays.length; a++) {
+      var c = ARRAY_COLORS[a % ARRAY_COLORS.length];
+      legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:' + c + '"></div><span>Array ' + (a+1) + ' (' + rgArrays[a].drives + ' drives)</span></div>';
+    }
+  } else {
+    // Multi-pool: assign pools in sequence
+    for (var p = 0; p < pools.length; p++) {
+      var color = POOL_COLORS[p % POOL_COLORS.length];
+      var poolDrives = pools[p].drives;
+      // Assign each array within the pool
+      var poolArrays = pools[p].arrays;
+      for (var a = 0; a < poolArrays.length; a++) {
+        for (var d = 0; d < poolArrays[a].drives; d++) {
+          var isParity = d >= (poolArrays[a].drives - parityPerArr);
+          assignment[driveSeq] = { color: color, isParity: isParity, group: 'Pool ' + (p+1) };
+          driveSeq++;
+        }
+      }
+      legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:' + color + '"></div><span>Pool ' + (p+1) + ' (' + poolDrives + ' drives)</span></div>';
+    }
+  }
+  legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:#C0392B"></div><span>Parity drives</span></div>';
+  legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:#3d4754"></div><span>Unused bay</span></div>';
+
+  var chassis = document.getElementById('viz-chassis');
+  var volLabel = document.getElementById('viz-volume-label');
+  if (viewMode === 'rg') {
+    chassis.style.boxShadow = '0 0 0 3px #0067E6, 0 0 16px 4px rgba(0,103,230,0.4)';
+    chassis.style.border = '2px solid #0067E6';
+    volLabel.style.display = 'block';
+    volLabel.textContent = '1 Volume via LVM \u2014 ' + rgArrays.length + ' arrays combined';
+  } else {
+    chassis.style.boxShadow = 'none';
+    chassis.style.border = 'none';
+    volLabel.style.display = 'none';
+  }
+  for (var row = 0; row < 4; row++) {
+    for (var col = 0; col < 15; col++) {
+      var bn = bayNumber(row, col);
+      var div = document.createElement('div');
+      div.className = 'drive-bay';
+      div.textContent = bn;
+
+      if (bn > totalDrives || !assignment[bn]) {
+        div.classList.add('unused');
+      } else {
+        var info = assignment[bn];
+        if (info.isParity) {
+          div.classList.add('parity');
+          div.title = info.group + ' \u2014 Parity drive';
+        } else {
+          div.style.background = info.color;
+          div.title = info.group + ' \u2014 Data drive';
+        }
+      }
+      grid.appendChild(div);
+    }
+  }
+}
+
+function setVizMode(mode) {
+  document.querySelectorAll('.viz-btn').forEach(function(b) {
+    if (b.dataset.mode === mode) {
+      b.style.background = 'var(--blue)'; b.style.color = '#fff'; b.classList.add('active');
+    } else {
+      b.style.background = 'var(--surface2)'; b.style.color = 'var(--muted)'; b.classList.remove('active');
+    }
+  });
+  updateViz();
+}
+
+function updateViz() {
+  if (!lastState.rgArrays) return;
+  var mode = document.querySelector('.viz-btn.active') ? document.querySelector('.viz-btn.active').dataset.mode : 'rg';
+  renderViz(lastState.totalDrives, lastState.rgArrays, lastState.pools, lastState.parityPerArr, mode);
+}
+
+var targetUnit = 'TiB';
+
+function setUnit(unit) {
+  targetUnit = unit;
+  var tibBtn = document.getElementById('btn-tib');
+  var tbBtn  = document.getElementById('btn-tb');
+  tibBtn.style.cssText = 'flex:1;padding:7px 10px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (unit === 'TiB' ? '#0067E6;background:#0067E6;color:#ffffff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
+  tbBtn.style.cssText  = 'flex:1;padding:7px 10px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (unit === 'TB'  ? '#0067E6;background:#0067E6;color:#ffffff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
+  calcTarget();
+}
+
+function toTiB(val, unit) {
+  return unit === 'TB' ? val / BINARY_DIV : val;
+}
+
+function findMinDrivesRG(targetTiB, driveTB, maxPerArray, parityPerArr) {
+  // Increment by 1 drive at a time up to 60
+  for (var d = parityPerArr + 2; d <= 60; d++) {
+    var arrays = buildArrays(d, maxPerArray, parityPerArr);
+    var cap = computeGroup(arrays, driveTB);
+    if (cap.at80 >= targetTiB) return { drives: d, cap: cap, arrays: arrays };
+  }
+  return null; // cannot meet with 60 drives
+}
+
+function findMinDrivesMP(targetTiB, driveTB, maxPerArray, parityPerArr) {
+  // Find minimum drives where any pool config meets the per-pool target
+  // In MP mode each pool is independent — we need total at80 across all pools >= target
+  // Increment by maxPerArray (one pool at a time)
+  for (var d = (parityPerArr + 2); d <= 60; d++) {
+    var result = splitPools(d, maxPerArray, parityPerArr);
+    var pools = result.pools;
+    if (pools.length === 0) continue;
+    var totalAt80 = 0;
+    for (var i = 0; i < pools.length; i++) {
+      var pc = computeGroup(pools[i].arrays, driveTB);
+      totalAt80 += pc.at80;
+    }
+    if (totalAt80 >= targetTiB) return { drives: d, pools: pools, totalAt80: totalAt80 };
+  }
+  return null;
+}
+
+function calcTarget() {
+  var raw          = parseFloat(document.getElementById('targetCapacity').value);
+  var driveTB      = parseFloat(document.getElementById('targetDriveSize').value);
+  var parityPerArr = parseInt(document.getElementById('targetRaidType').value);
+  var maxPerArray  = parseInt(document.getElementById('targetMaxPerArray').value);
+  var resultsDiv   = document.getElementById('target-results');
+  var noteDiv      = document.getElementById('target-note');
+  var cardsDiv     = document.getElementById('target-cards');
+
+  if (!raw || raw <= 0) {
+    resultsDiv.style.display = 'none';
+    noteDiv.innerHTML = '';
+    return;
+  }
+
+  var targetTiB = toTiB(raw, targetUnit);
+  var targetTB  = targetUnit === 'TB' ? raw : (raw * BINARY_DIV).toFixed(2);
+  noteDiv.innerHTML = targetUnit === 'TiB'
+    ? raw + ' TiB &asymp; ' + (raw * BINARY_DIV).toFixed(2) + ' TB'
+    : raw + ' TB &asymp; ' + targetTiB.toFixed(2) + ' TiB';
+
+  var rgResult = findMinDrivesRG(targetTiB, driveTB, maxPerArray, parityPerArr);
+  var mpResult = findMinDrivesMP(targetTiB, driveTB, maxPerArray, parityPerArr);
+
+  resultsDiv.style.display = '';
+
+  var rgCard = rgResult
+    ? '<div class="card" style="border-top:3px solid var(--accent);">' +
+      '<div class="card-label">RAID Group</div>' +
+      '<div class="card-value" style="color:var(--accent);font-size:22px;">' + rgResult.drives + ' drives</div>' +
+      '<div class="card-sub">' + rgResult.arrays.length + ' array' + (rgResult.arrays.length > 1 ? 's' : '') + ' &middot; ' + fTiB(rgResult.cap.at80) + ' @ 80% &middot; 1 volume</div>' +
+      '</div>'
+    : '<div class="card" style="border-top:3px solid var(--red);"><div class="card-label">RAID Group</div><div class="card-value" style="color:var(--red);">Cannot meet</div><div class="card-sub">Exceeds 60-bay maximum</div></div>';
+
+  var mpCard = mpResult
+    ? '<div class="card" style="border-top:3px solid var(--green);">' +
+      '<div class="card-label">Multiple Storage Pools</div>' +
+      '<div class="card-value" style="color:var(--green);font-size:22px;">' + mpResult.drives + ' drives</div>' +
+      '<div class="card-sub">' + mpResult.pools.length + ' pool' + (mpResult.pools.length > 1 ? 's' : '') + ' &middot; ' + fTiB(mpResult.totalAt80) + ' total @ 80%</div>' +
+      '</div>'
+    : '<div class="card" style="border-top:3px solid var(--red);"><div class="card-label">Multiple Storage Pools</div><div class="card-value" style="color:var(--red);">Cannot meet</div><div class="card-sub">Exceeds 60-bay maximum</div></div>';
+
+  cardsDiv.innerHTML = rgCard + mpCard;
+}
+
+document.getElementById('targetCapacity').addEventListener('input', calcTarget);
+['targetDriveSize','targetRaidType','targetMaxPerArray'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', calcTarget);
+  document.getElementById(id).addEventListener('input', calcTarget);
+});
+
+['totalDrives','driveSize','raidType','maxPerArray','numPools'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', calc);
+  document.getElementById(id).addEventListener('input',  calc);
+});
+
+// ── Calculator mode ──
+var calcMode = 'single';
+var cacheConfig = {}; // keyed by group label
+
+function setCalcMode(mode) {
+  calcMode = mode;
+  document.getElementById('single-mode').style.display = mode === 'single' ? '' : 'none';
+  document.getElementById('multi-mode').style.display  = mode === 'multi'  ? '' : 'none';
+  document.getElementById('cache-mode').style.display  = mode === 'cache'  ? '' : 'none';
+  var sb = document.getElementById('mode-single');
+  var mb = document.getElementById('mode-multi');
+  var cb = document.getElementById('mode-cache');
+  sb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'single' ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
+  mb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'multi'  ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
+  cb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'cache'  ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
+  if (mode === 'multi') { renderUnits(); calcMulti(); }
+  if (mode === 'cache') renderCache();
+}
+
+// ── Multi RAID Group ──
+// ── SSD Cache ──
+var SSD_SIZES = [
+  { label: '480 GB', gb: 480 },
+  { label: '960 GB', gb: 960 },
+  { label: '1.92 TB', gb: 1920 },
+  { label: '3.84 TB', gb: 3840 },
+  { label: '7 TB',   gb: 7000 }
+];
+
+var CACHE_RAID_TYPES = [
+  { label: 'RAID 1 — 50% usable (mirror)', value: 1 },
+  { label: 'RAID 5 — 1 parity drive',      value: 5 },
+  { label: 'RAID 6 — 2 parity drives',     value: 6 }
+];
+
+function cacheUsableGB(drives, ssdGB, raidType) {
+  if (drives === 0) return 0;
+  var rawTB, afterParityTB, afterBtrfsTiB;
+  rawTB = drives * (ssdGB / 1000); // GB to TB
+  if (raidType === 1) afterParityTB = rawTB * 0.5;
+  else if (raidType === 5) afterParityTB = rawTB * ((drives - 1) / drives);
+  else if (raidType === 6) afterParityTB = rawTB * ((drives - 2) / drives);
+  else afterParityTB = rawTB;
+  // Match spreadsheet: (TB * 1000^4 / 1024^4) * 0.95
+  afterBtrfsTiB = (afterParityTB / BINARY_DIV) * (1 - BTRFS);
+  return afterBtrfsTiB * 1024; // return in GiB for display
+}
+
+function cacheUsableTiB(drives, ssdGB, raidType) {
+  return cacheUsableGB(drives, ssdGB, raidType) / 1024;
+}
+
+function getCacheKey(label) { return label.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+function getGroupsFromLastMode() {
+  // Only pull from Multiple RAID Groups mode
+  var groups = [];
+  var PARITY = 2;
+  if (units && units.length > 0) {
+    for (var u = 0; u < units.length; u++) {
+      for (var g = 0; g < units[u].groups.length; g++) {
+        var grp = units[u].groups[g];
+        if (grp.drives < 4) continue;
+        var arrays = buildArrays(grp.drives, grp.maxPerArray, PARITY);
+        var cap = computeGroup(arrays, grp.driveSize);
+        groups.push({
+          label: units[u].label + ' \u2014 Group ' + (g+1),
+          color: units[u].color,
+          volumeTiB: cap.afterBtrfsTiB,
+          unitIdx: u,
+          groupIdx: g,
+          hddDrives: grp.drives,
+          parityDrives: arrays.length * PARITY,
+          arrays: arrays
+        });
+      }
+    }
+  }
+  return groups;
+}
+
+function updateCacheDrives(key, val) {
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  cacheConfig[key].drives = Math.min(6, Math.max(0, parseInt(val) || 0));
+  renderCache();
+}
+
+function updateCacheSSD(key, val) {
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  cacheConfig[key].ssdSize = parseInt(val);
+  renderCache();
+}
+
+function updateCacheRaid(key, val) {
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  cacheConfig[key].raidType = parseInt(val);
+  renderCache();
+}
+
+function renderCache() {
+  var groups = getGroupsFromLastMode();
+  var noteEl = document.getElementById('cache-source-note');
+  var cacheGroupsEl = document.getElementById('cache-groups');
+
+  if (groups.length === 0) {
+    cacheGroupsEl.innerHTML = '<div style="background:#E6F5FF;border:1px solid #0067E6;border-radius:6px;padding:14px 16px;font-size:13px;color:#003B99;">' +
+      '<strong>Switch to Multiple RAID Groups mode</strong> to configure SSD cache. ' +
+      'SSD cache is sized per RAID group and requires a configured group to calculate against.' +
+      '</div>';
+    document.getElementById('cache-results').style.display = 'none';
+    document.getElementById('cache-viz-panel').style.display = 'none';
+    noteEl.innerHTML = '';
+    return;
+  }
+
+  noteEl.innerHTML = 'Pulled from <strong>Multiple RAID Groups</strong> mode. SSDs count toward each unit\'s 60-bay limit.';
+
+  var unitSSDTotals = {};
+  var html = '';
+  var totalSSDs = 0, totalCacheTiB = 0;
+  var rows = '';
+
+  for (var i = 0; i < groups.length; i++) {
+    var g = groups[i];
+    var key = getCacheKey(g.label);
+    if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+    var cfg = cacheConfig[key];
+    var usableTiB = cacheUsableTiB(cfg.drives, cfg.ssdSize, cfg.raidType);
+    var pct = g.volumeTiB > 0 ? (usableTiB / g.volumeTiB * 100) : 0;
+    var statusColor = pct < 2.5 ? '#C0392B' : pct >= 4 && pct <= 5 ? '#0D826F' : pct > 5 ? '#92400E' : '#5C6472';
+    var statusText  = pct < 2.5 ? '\u26a0 Below minimum (2.5%)' : pct >= 4 && pct <= 5 ? '\u2713 Optimal (4\u20135%)' : pct > 5 ? '\u2191 Above optimal' : '~ Minimum met';
+    var cacheLabel  = usableTiB < 1 ? (usableTiB * 1024).toFixed(0) + ' GiB' : usableTiB.toFixed(2) + ' TiB';
+    var uIdx = g.unitIdx;
+    if (!unitSSDTotals[uIdx]) unitSSDTotals[uIdx] = 0;
+    unitSSDTotals[uIdx] += cfg.drives;
+    totalSSDs += cfg.drives;
+    totalCacheTiB += usableTiB;
+
+    html += '<div style="display:grid;grid-template-columns:200px 1fr 1fr 1fr 140px;gap:12px;align-items:end;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #DFE1E6;">' +
+      '<div style="padding-bottom:6px;"><span style="display:inline-block;width:10px;height:10px;background:' + g.color + ';border-radius:2px;margin-right:6px;"></span><strong style="font-size:13px;">' + g.label + '</strong>' +
+      '<div style="font-size:11px;color:#5C6472;margin-top:2px;">Volume: ' + g.volumeTiB.toFixed(2) + ' TiB</div>' +
+      '<div style="font-size:11px;color:#5C6472;">Min 2.5%: ' + (g.volumeTiB*0.025).toFixed(2) + ' TiB \u00b7 Opt 5%: ' + (g.volumeTiB*0.05).toFixed(2) + ' TiB</div></div>' +
+      '<div class="field"><label>SSD capacity</label><select onchange="updateCacheSSD(\'' + key + '\',this.value)">' +
+      SSD_SIZES.map(function(s) { return '<option value="' + s.gb + '"' + (s.gb === cfg.ssdSize ? ' selected' : '') + '>' + s.label + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label>RAID type</label><select onchange="updateCacheRaid(\'' + key + '\',this.value)">' +
+      CACHE_RAID_TYPES.map(function(r) { return '<option value="' + r.value + '"' + (r.value === cfg.raidType ? ' selected' : '') + '>' + r.label + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label>SSDs (max 6)</label><input type="number" value="' + cfg.drives + '" min="0" max="6" step="1" oninput="updateCacheDrives(\'' + key + '\',this.value)" onchange="updateCacheDrives(\'' + key + '\',this.value)"></div>' +
+      '<div style="padding-bottom:6px;"><div style="font-size:18px;font-weight:600;font-family:ui-monospace,monospace;color:#1A1C1F;">' + cacheLabel + '</div><div style="font-size:11px;color:' + statusColor + ';margin-top:3px;">' + pct.toFixed(1) + '% \u00b7 ' + statusText + '</div></div>' +
+      '</div>';
+
+    var ssdLabel = SSD_SIZES.find(function(s){ return s.gb === cfg.ssdSize; });
+    rows += '<tr><td><span style="display:inline-block;width:8px;height:8px;background:' + g.color + ';border-radius:2px;margin-right:6px;"></span>' + g.label + '</td>' +
+      '<td>' + g.volumeTiB.toFixed(2) + ' TiB</td>' +
+      '<td>' + cfg.drives + ' \u00d7 ' + (ssdLabel ? ssdLabel.label : '') + ' (' + (cfg.raidType === 1 ? 'RAID 1' : cfg.raidType === 5 ? 'RAID 5' : 'RAID 6') + ')</td>' +
+      '<td>' + cacheLabel + '</td>' +
+      '<td style="font-family:ui-monospace,monospace;">' + pct.toFixed(1) + '%</td>' +
+      '<td style="color:' + statusColor + ';font-weight:500;">' + (pct < 2.5 ? 'Below minimum' : pct >= 4 && pct <= 5 ? 'Optimal' : pct > 5 ? 'Above optimal' : 'Minimum met') + '</td></tr>';
+  }
+
+  cacheGroupsEl.innerHTML = html;
+
+  var bayAlerts = '';
+  for (var uIdx in unitSSDTotals) {
+    var unit = units[uIdx];
+    var hddTotal = unitTotalDrives(unit);
+    var ssdTotal = unitSSDTotals[uIdx];
+    var grandTotal = hddTotal + ssdTotal;
+    if (grandTotal > 60) {
+      bayAlerts += '<div class="alert alert-error">' + unit.label + ': ' + grandTotal + ' total drives (' + hddTotal + ' HDD + ' + ssdTotal + ' SSD) exceeds the 60-bay limit by ' + (grandTotal - 60) + '.</div>';
+    } else {
+      bayAlerts += '<div class="alert alert-ok">' + unit.label + ': ' + grandTotal + '/60 bays used (' + hddTotal + ' HDD + ' + ssdTotal + ' SSD cache).</div>';
+    }
+  }
+  document.getElementById('cache-bay-alerts').innerHTML = bayAlerts;
+  document.getElementById('cache-table-body').innerHTML = rows;
+  document.getElementById('cache-table-foot').innerHTML = '<tr><td colspan="2"><strong>Total</strong></td><td>' + totalSSDs + ' SSDs</td><td>' + totalCacheTiB.toFixed(2) + ' TiB</td><td colspan="2" style="color:#5C6472;font-size:11px;">' + totalSSDs + ' SSD drives toward unit bay limits</td></tr>';
+  document.getElementById('cache-results').style.display = '';
+  renderCacheViz(groups);
+}
+
+function renderCacheViz(groups) {
+  var vizPanel = document.getElementById('cache-viz-panel');
+  var vizEl    = document.getElementById('cache-viz-grid');
+  var legEl    = document.getElementById('cache-viz-legend');
+  vizPanel.style.display = '';
+  vizEl.innerHTML = '';
+  legEl.innerHTML = '';
+
+  var SSD_COLOR    = '#F59E0B';
+  var PARITY_COLOR = '#C0392B';
+  var UNUSED_COLOR = '#3d4754';
+  var SPARE_COLOR  = '#8F97A3';
+  var ARRAY_COLORS = ['#0067E6','#0D826F','#6C3ADB','#D97706','#0891B2','#BE185D','#065F46','#92400E'];
+  var PARITY = 2;
+
+  var processedUnits = {};
+  var unitHtml = '';
+
+  for (var i = 0; i < groups.length; i++) {
+    var uIdx = groups[i].unitIdx;
+    if (processedUnits[uIdx]) continue;
+    processedUnits[uIdx] = true;
+
+    var unit = units[uIdx];
+    var unitGroups = groups.filter(function(x){ return x.unitIdx === uIdx; });
+
+    var totalHDD = unitTotalDrives(unit);
+    var totalSSD = 0;
+    for (var j = 0; j < unitGroups.length; j++) {
+      var key = getCacheKey(unitGroups[j].label);
+      var cfg2 = cacheConfig[key] || { drives: 0 };
+      totalSSD += cfg2.drives;
+    }
+
+    // Build bayMap: data → SSD → parity per group, then hot spares
+    var bayMap = {};
+    var bayPtr = 1;
+    var aIdx = 0;
+
+    for (var j = 0; j < unitGroups.length; j++) {
+      var grp = unit.groups[unitGroups[j].groupIdx];
+      var arrays = buildArrays(grp.drives, grp.maxPerArray, PARITY);
+      var aColor = ARRAY_COLORS[aIdx % ARRAY_COLORS.length];
+      aIdx++;
+
+      // Get SSD count for this group
+      var key = getCacheKey(unitGroups[j].label);
+      var cfg = cacheConfig[key] || { drives: 0 };
+      var groupSSDs = cfg.drives;
+
+      // Per array within this group: data → SSDs after data → parity
+      var ssdsLeft = groupSSDs;
+      for (var a = 0; a < arrays.length; a++) {
+        var data = arrays[a].drives - PARITY;
+        // Data drives
+        for (var d = 0; d < data && bayPtr <= 60; d++, bayPtr++) {
+          bayMap[bayPtr] = { color: aColor };
+        }
+        // SSDs distributed evenly after data of each array
+        var ssdsThisArray = a === arrays.length - 1 ? ssdsLeft : Math.round(groupSSDs / arrays.length);
+        ssdsThisArray = Math.min(ssdsThisArray, ssdsLeft);
+        for (var s = 0; s < ssdsThisArray && bayPtr <= 60; s++, bayPtr++) {
+          bayMap[bayPtr] = { color: SSD_COLOR };
+          ssdsLeft--;
+        }
+        // Parity drives
+        for (var p = 0; p < PARITY && bayPtr <= 60; p++, bayPtr++) {
+          bayMap[bayPtr] = { color: PARITY_COLOR };
+        }
+      }
+    }
+
+    // Hot spares at the end
+    for (var h = 0; h < (unit.hotSpares || 0) && bayPtr <= 60; h++, bayPtr++) {
+      bayMap[bayPtr] = { color: SPARE_COLOR };
+    }
+
+    // Render 15x4 grid matching HD6500 physical bay layout
+    var overLimit = (totalHDD + totalSSD) > 60;
+    var borderStyle = overLimit
+      ? '2px solid #C0392B'
+      : '2px solid ' + unit.color;
+    var boxShadow = overLimit
+      ? '0 0 0 3px #C0392B, 0 0 16px 4px rgba(192,57,43,0.3)'
+      : '0 0 0 3px ' + unit.color + ', 0 0 16px 4px rgba(0,103,230,0.2)';
+
+    unitHtml += '<div style="margin-bottom:1.25rem;">' +
+      '<div style="font-size:12px;font-weight:600;color:' + unit.color + ';margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em;">' +
+      unit.label + ' &mdash; ' + (totalHDD + totalSSD) + '/60 bays' +
+      (overLimit ? ' <span style="color:#C0392B;">&#9888; Over limit</span>' : '') +
+      '</div>' +
+      '<div style="background:#2E3742;border-radius:8px;padding:12px 10px;display:grid;grid-template-columns:repeat(15,1fr);gap:4px;min-width:560px;border:' + borderStyle + ';box-shadow:' + boxShadow + ';">';
+
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 15; col++) {
+        var colFromRight = 14 - col;
+        var bn = colFromRight * 4 + row + 1;
+        var bay = bayMap[bn] || { color: UNUSED_COLOR };
+        unitHtml += '<div class="cache-bay" data-color="' + bay.color + '" style="aspect-ratio:1/2.6;background:' + bay.color + ';border-radius:4px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;font-size:9px;font-weight:600;color:rgba(255,255,255,0.85);font-family:ui-monospace,monospace;" title="Bay ' + bn + '">' + bn + '</div>';
+      }
+    }
+    unitHtml += '</div></div>';
+  }
+
+  vizEl.innerHTML = unitHtml || '<div style="font-size:13px;color:#5C6472;padding:1rem;">No units configured.</div>';
+
+  // Dynamic legend — only show what's actually in this config
+  var legendItems = [{ color: '#F59E0B', label: 'SSD cache' }, { color: '#C0392B', label: 'Parity' }];
+  var seenColors = {};
+  var aIdx2 = 0;
+  for (var i = 0; i < groups.length; i++) {
+    var uIdx2 = groups[i].unitIdx;
+    var unit2 = units[uIdx2];
+    var unitGroups2 = groups.filter(function(x){ return x.unitIdx === uIdx2; });
+    for (var j = 0; j < unitGroups2.length; j++) {
+      var grp2 = unit2.groups[unitGroups2[j].groupIdx];
+      if (!grp2 || grp2.drives < 4) continue;
+      var c = ARRAY_COLORS[aIdx2 % ARRAY_COLORS.length];
+      if (!seenColors[c]) { seenColors[c] = true; legendItems.push({ color: c, label: unitGroups2[j].label }); }
+      aIdx2++;
+    }
+  }
+  if (units.some(function(u){ return (u.hotSpares||0) > 0; })) legendItems.push({ color: '#8F97A3', label: 'Hot spare' });
+  legendItems.push({ color: '#3d4754', label: 'Unused' });
+  legEl.innerHTML = legendItems.map(function(l) {
+    return '<div class="legend-item"><div class="legend-swatch" style="background:' + l.color + '"></div><span>' + l.label + '</span></div>';
+  }).join('');
+
+  // Drag and drop — visual only, swap colors/labels between bays
+  if (!document.getElementById('cache-dnd-style')) {
+    var s = document.createElement('style');
+    s.id = 'cache-dnd-style';
+    s.textContent = '.cache-bay{cursor:grab;}.cache-bay.dragging{opacity:0.35;}.cache-bay.drag-over{outline:2px solid #fff;outline-offset:-2px;}';
+    document.head.appendChild(s);
+  }
+  setTimeout(function() {
+    var allBays = vizEl.querySelectorAll('.cache-bay');
+    var dragSrc = null;
+    allBays.forEach(function(bay) {
+      bay.setAttribute('draggable', 'true');
+      bay.addEventListener('dragstart', function(e) { dragSrc = bay; bay.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+      bay.addEventListener('dragend',   function()  { bay.classList.remove('dragging'); allBays.forEach(function(b){ b.classList.remove('drag-over'); }); });
+      bay.addEventListener('dragover',  function(e) { e.preventDefault(); bay.classList.add('drag-over'); });
+      bay.addEventListener('dragleave', function()  { bay.classList.remove('drag-over'); });
+      bay.addEventListener('drop', function(e) {
+        e.preventDefault(); bay.classList.remove('drag-over');
+        if (dragSrc && dragSrc !== bay) {
+          var tmpColor = dragSrc.getAttribute('data-color');
+          dragSrc.setAttribute('data-color', bay.getAttribute('data-color'));
+          dragSrc.style.background = bay.getAttribute('data-color');
+          bay.setAttribute('data-color', tmpColor);
+          bay.style.background = tmpColor;
+        }
+      });
+    });
+  }, 50);
+}
+
+
+var UNIT_COLORS = ['#0067E6','#0D826F','#6C3ADB','#D97706','#0891B2'];
+var UNIT_COLORS_DIM = ['#E6F5FF','#F0FFFA','#F3F0FF','#FFFBEB','#F0FAFF'];
+var UNIT_LABELS = ['Head Unit','Expansion 1','Expansion 2','Expansion 3','Expansion 4'];
+
+// units: array of { label, color, colorDim, groups: [{drives, driveSize, maxPerArray}], collapsed }
+var units = [
+  {
+    label: 'Head Unit', color: UNIT_COLORS[0], colorDim: UNIT_COLORS_DIM[0], collapsed: false,
+    hotSpares: 0,
+    groups: [
+      { drives: 40, driveSize: 24, maxPerArray: 20 },
+      { drives: 20, driveSize: 24, maxPerArray: 20 }
+    ]
+  }
+];
+function addExpansion() {
+  var idx = units.length;
+  if (idx >= 5) return;
+  units.push({
+    label: UNIT_LABELS[idx], color: UNIT_COLORS[idx], colorDim: UNIT_COLORS_DIM[idx], collapsed: false,
+    hotSpares: 0,
+    groups: [{ drives: 60, driveSize: 24, maxPerArray: 20 }]
+  });
+  if (units.length >= 5) document.getElementById('btn-add-exp').style.opacity = '0.4';
+  renderUnits();
+  calcMulti();
+}
+
+function removeUnit(uIdx) {
+  units.splice(uIdx, 1);
+  var expNum = 0;
+  for (var i = 0; i < units.length; i++) {
+    if (i === 0) { units[i].label = 'Head Unit'; units[i].color = UNIT_COLORS[0]; units[i].colorDim = UNIT_COLORS_DIM[0]; }
+    else { expNum++; units[i].label = 'Expansion ' + expNum; units[i].color = UNIT_COLORS[i]; units[i].colorDim = UNIT_COLORS_DIM[i]; }
+  }
+  document.getElementById('btn-add-exp').style.opacity = '1';
+  renderUnits();
+  calcMulti();
+}
+
+function toggleUnit(uIdx) {
+  units[uIdx].collapsed = !units[uIdx].collapsed;
+  renderUnits();
+}
+
+function addGroupToUnit(uIdx) {
+  if (units[uIdx].groups.length >= 5) return;
+  units[uIdx].groups.push({ drives: 20, driveSize: 24, maxPerArray: 20 });
+  renderUnits();
+  calcMulti();
+}
+
+function removeGroupFromUnit(uIdx, gIdx) {
+  units[uIdx].groups.splice(gIdx, 1);
+  renderUnits();
+  calcMulti();
+}
+
+function updateUnitGroupDrives(uIdx, gIdx, val) {
+  units[uIdx].groups[gIdx].drives = parseInt(val) || 0;
+  // Update header drive count live without full re-render
+  var unitTotal = unitTotalDrives(units[uIdx]);
+  var overLimit = unitTotal > 60;
+  calcMulti();
+}
+
+function updateUnitGroupSelect(uIdx, gIdx, field, val) {
+  units[uIdx].groups[gIdx][field] = field === 'driveSize' ? parseFloat(val) : parseInt(val);
+  renderUnits();
+  calcMulti();
+}
+
+function updateHotSpares(uIdx, val) {
+  units[uIdx].hotSpares = parseInt(val) || 0;
+  calcMulti();
+}
+
+function unitTotalDrives(unit) {
+  var total = unit.hotSpares || 0;
+  for (var g = 0; g < unit.groups.length; g++) total += unit.groups[g].drives || 0;
+  return total;
+}
+
+function renderUnits() {
+  var html = '';
+  for (var u = 0; u < units.length; u++) {
+    var unit = units[u];
+    var isHead = u === 0;
+    var unitTotal = unitTotalDrives(unit);
+    var unitSSDs = 0;
+    var activeGroups = getGroupsFromLastMode();
+    for (var ag = 0; ag < activeGroups.length; ag++) {
+      if (activeGroups[ag].unitIdx === u) {
+        var agKey = getCacheKey(activeGroups[ag].label);
+        if (cacheConfig[agKey]) unitSSDs += cacheConfig[agKey].drives || 0;
+      }
+    }
+    var unitTotalWithSSD = unitTotal + unitSSDs;
+    var overLimit = unitTotalWithSSD > 60;
+    var headerExtra = '<span style="font-size:10px;background:rgba(255,255,255,' + (overLimit ? '0.9' : '0.2') + ');color:' + (overLimit ? '#C0392B' : '#fff') + ';padding:2px 7px;border-radius:10px;margin-left:6px;">' + (overLimit ? '\u26a0 ' : '') + unitTotalWithSSD + '/60 drives</span>';
+
+    html += '<div style="margin-bottom:1rem;border:2px solid ' + (overLimit ? '#C0392B' : unit.color) + ';border-radius:8px;overflow:hidden;">';
+
+    // Header
+    html += '<div style="background:' + unit.color + ';color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="toggleUnit(' + u + ')">' +
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+      '<span style="font-size:13px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">' + unit.label + '</span>' +
+      '<span style="font-size:11px;background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:20px;">' + unit.groups.length + ' group' + (unit.groups.length > 1 ? 's' : '') + (unit.hotSpares > 0 ? ' \u00b7 ' + unit.hotSpares + ' HS' : '') + (unitSSDs > 0 ? ' \u00b7 ' + unitSSDs + ' SSD' : '') + '</span>' +
+      headerExtra +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+      (!isHead ? '<button type="button" onclick="event.stopPropagation();removeUnit(' + u + ')" style="font-size:11px;padding:3px 8px;cursor:pointer;border-radius:4px;border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.15);color:#fff;font-family:inherit;">Remove</button>' : '') +
+      '<span style="font-size:16px;opacity:0.8;">' + (unit.collapsed ? '&#9660;' : '&#9650;') + '</span>' +
+      '</div>' +
+      '</div>';
+
+    if (!unit.collapsed) {
+      html += '<div style="padding:14px;background:' + unit.colorDim + ';">';
+
+      for (var g = 0; g < unit.groups.length; g++) {
+        var grp = unit.groups[g];
+        var tooFew = grp.drives < 4;
+        var tooFewMsg = tooFew ? '<div style="font-size:11px;color:#C0392B;margin-top:3px;">Min 4 drives for RAID 6</div>' : '';
+
+        html += '<div style="display:grid;grid-template-columns:auto 1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(0,0,0,0.07);">' +
+          '<div style="font-size:13px;font-weight:600;color:' + unit.color + ';padding-bottom:8px;min-width:70px;">Group ' + (g+1) + '</div>' +
+          '<div class="field"><label>Total drives</label><input type="number" value="' + grp.drives + '" min="4" max="60" step="1" style="' + (tooFew ? 'border-color:#C0392B;' : '') + '" oninput="updateUnitGroupDrives(' + u + ',' + g + ',this.value)" onchange="updateUnitGroupDrives(' + u + ',' + g + ',this.value)">' + tooFewMsg + '</div>' +
+          '<div class="field"><label>Drive size</label><select onchange="updateUnitGroupSelect(' + u + ',' + g + ',\'driveSize\',this.value)">' +
+          [12,20,24].map(function(v) { return '<option value="' + v + '"' + (v === grp.driveSize ? ' selected' : '') + '>' + v + ' TB</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label>Max drives per array</label><select onchange="updateUnitGroupSelect(' + u + ',' + g + ',\'maxPerArray\',this.value)">' +
+          [6,12,16,20,24].map(function(v) { return '<option value="' + v + '"' + (v === grp.maxPerArray ? ' selected' : '') + '>' + v + ' drives per array</option>'; }).join('') +
+          '</select></div>' +
+          (unit.groups.length > 1 ? '<div style="padding-bottom:6px;"><button type="button" onclick="removeGroupFromUnit(' + u + ',' + g + ')" style="padding:5px 10px;font-size:12px;cursor:pointer;border-radius:4px;border:1px solid #C8CDD6;background:#fff;color:#C0392B;font-family:inherit;">Remove</button></div>' : '<div></div>') +
+          '</div>';
+      }
+
+      // Hot spare row
+      html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
+        '<div style="font-size:12px;color:#5C6472;min-width:70px;">Hot spares</div>' +
+        '<input type="number" value="' + (unit.hotSpares || 0) + '" min="0" max="60" step="1" style="width:80px;padding:6px 10px;font-size:13px;font-family:inherit;background:#ffffff;border:1px solid #DFE1E6;border-radius:5px;color:#1A1C1F;" onchange="updateHotSpares(' + u + ',this.value)" onblur="updateHotSpares(' + u + ',this.value)">' +
+        '<span style="font-size:11px;color:#5C6472;">Counted toward 60-drive limit &middot; excluded from capacity</span>' +
+        '</div>';
+
+      // Buttons
+      html += '<div style="display:flex;gap:8px;">';
+      if (unit.groups.length < 5) {
+        html += '<button type="button" onclick="addGroupToUnit(' + u + ')" style="font-size:12px;padding:5px 14px;cursor:pointer;border-radius:5px;border:1px solid ' + unit.color + ';background:#fff;color:' + unit.color + ';font-family:inherit;font-weight:500;">+ Add RAID group</button>';
+      }
+      html += '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+  document.getElementById('unit-sections').innerHTML = html;
+}
+
+function calcMulti() {
+  var PARITY = 2;
+  var totalDrives = 0, totalAfterParity = 0, totalAfterBtrfs = 0, totalAt80 = 0;
+  var rows = '';
+  var alerts = '';
+
+  // Re-render units only when not actively typing in a number input
+  var active = document.activeElement;
+  if (!active || active.type !== 'number') renderUnits();
+
+  for (var u = 0; u < units.length; u++) {
+    var unit = units[u];
+    var unitTotal = unitTotalDrives(unit);
+    var unitSSDs = 0;
+    var activeGroups = getGroupsFromLastMode();
+    for (var ag = 0; ag < activeGroups.length; ag++) {
+      if (activeGroups[ag].unitIdx === u) {
+        var agKey = getCacheKey(activeGroups[ag].label);
+        if (cacheConfig[agKey]) unitSSDs += cacheConfig[agKey].drives || 0;
+      }
+    }
+    var unitGrandTotal = unitTotal + unitSSDs;
+
+    if (unitGrandTotal > 60) {
+      alerts += '<div class="alert alert-error">' + unit.label + ': ' + unitGrandTotal + ' total drives (' + unitTotal + ' HDD/HS + ' + unitSSDs + ' SSD) exceeds the 60-bay limit by ' + (unitGrandTotal - 60) + '.</div>';
+    }
+
+    for (var g = 0; g < unit.groups.length; g++) {
+      var grp = unit.groups[g];
+      if (grp.drives < 4) {
+        alerts += '<div class="alert alert-error">' + unit.label + ' Group ' + (g+1) + ': ' + grp.drives + ' drives is below the RAID 6 minimum of 4.</div>';
+        continue;
+      }
+      var arrays = buildArrays(grp.drives, grp.maxPerArray, PARITY);
+      var cap = computeGroup(arrays, grp.driveSize);
+      totalDrives      += grp.drives;
+      totalAfterParity += cap.afterParityTB;
+      totalAfterBtrfs  += cap.afterBtrfsTiB;
+      totalAt80        += cap.at80;
+
+      var volOver = cap.afterBtrfsTiB > 1000;
+      rows += '<tr>' +
+        '<td><span style="display:inline-block;width:10px;height:10px;background:' + unit.color + ';border-radius:2px;margin-right:6px;"></span>' + unit.label + ' &mdash; Group ' + (g+1) + '</td>' +
+        '<td>' + grp.drives + ' &times; ' + grp.driveSize + ' TB</td>' +
+        '<td>' + arrays.length + ' &times; max ' + grp.maxPerArray + '</td>' +
+        '<td>' + fTB(cap.afterParityTB) + '</td>' +
+        '<td>' + fTiB(cap.afterBtrfsTiB) + '</td>' +
+        '<td><strong>' + fTiB(cap.at80) + '</strong></td>' +
+        '<td>' + fTiB(cap.afterBtrfsTiB) + (volOver ? ' <span style="font-size:10px;background:#FFF8E1;color:#92400E;padding:1px 5px;border-radius:3px;">&gt;1,000 TiB</span>' : '') + '</td>' +
+        '</tr>';
+
+      if (volOver) alerts += '<div class="alert alert-warn">' + unit.label + ' Group ' + (g+1) + ' volume (' + fTiB(cap.afterBtrfsTiB) + ') exceeds 1,000 TiB. Certain conditions are required to support a 1 PB volume on the HD6500.</div>';
+    }
+
+    // Hot spare row in table
+    if (unit.hotSpares > 0) {
+      rows += '<tr style="background:var(--surface2);"><td style="color:var(--dim);font-style:italic;"><span style="display:inline-block;width:10px;height:10px;background:' + unit.color + ';border-radius:2px;margin-right:6px;opacity:0.4;"></span>' + unit.label + ' &mdash; Hot spare' + (unit.hotSpares > 1 ? 's' : '') + '</td><td style="color:var(--dim);">' + unit.hotSpares + ' drive' + (unit.hotSpares > 1 ? 's' : '') + '</td><td colspan="5" style="color:var(--dim);font-style:italic;">Excluded from capacity &middot; counted toward 60-bay limit</td></tr>';
+      totalDrives += unit.hotSpares;
+    }
+  }
+
+  document.getElementById('multi-alerts').innerHTML = alerts;
+  document.getElementById('multi-table-body').innerHTML = rows;
+  document.getElementById('multi-table-foot').innerHTML =
+    '<tr><td colspan="3"><strong>Total</strong></td>' +
+    '<td>' + fTB(totalAfterParity) + '</td>' +
+    '<td>' + fTiB(totalAfterBtrfs) + '</td>' +
+    '<td><strong style="color:#0067E6;">' + fTiB(totalAt80) + '</strong></td>' +
+    '<td>&mdash;</td></tr>';
+
+  document.getElementById('multi-total-cards').innerHTML =
+    '<div class="card" style="border-top:3px solid #0067E6;"><div class="card-label">Total drives (incl. hot spares)</div><div class="card-value" style="color:#0067E6;">' + totalDrives + '</div><div class="card-sub">' + units.length + ' unit' + (units.length > 1 ? 's' : '') + ' &middot; RAID 6</div></div>' +
+    '<div class="card" style="border-top:3px solid #0D826F;"><div class="card-label">Combined usable @ 80%</div><div class="card-value" style="color:#0D826F;">' + fTiB(totalAt80) + '</div><div class="card-sub">Across all units &amp; groups</div></div>' +
+    '<div class="card" style="border-top:3px solid var(--border2);"><div class="card-label">Combined volume size</div><div class="card-value">' + fTiB(totalAfterBtrfs) + '</div><div class="card-sub">Sum of all volumes after Btrfs</div></div>';
+
+  document.getElementById('multi-results').style.display = '';
+
+  // Update summary bar
+  var totalHDDDrives = 0, totalHotSpares = 0, totalMaxBays = 0;
+  for (var u = 0; u < units.length; u++) {
+    totalHotSpares += units[u].hotSpares || 0;
+    for (var g = 0; g < units[u].groups.length; g++) {
+      totalHDDDrives += units[u].groups[g].drives || 0;
+    }
+    totalMaxBays += 60;
+  }
+  var totalBaysUsed = totalHDDDrives + totalHotSpares;
+
+  // Pull SSD count only from groups that exist in current config
+  var totalSSDs = 0;
+  var activeGroups = getGroupsFromLastMode();
+  for (var ag = 0; ag < activeGroups.length; ag++) {
+    var agKey = getCacheKey(activeGroups[ag].label);
+    if (cacheConfig[agKey]) totalSSDs += cacheConfig[agKey].drives || 0;
+  }
+
+  document.getElementById('summary-bays-used').textContent = totalBaysUsed;
+  document.getElementById('summary-hot-spares').textContent = totalHotSpares;
+  document.getElementById('summary-empty-bays').textContent = Math.max(0, totalMaxBays - totalBaysUsed - totalSSDs);
+  document.getElementById('summary-ssds').textContent = totalSSDs;
+  document.getElementById('multi-bay-summary').style.display = '';
+}
+
+
+calc();
+renderUnits();
+calcMulti();
+</script>
+</body>
+</html>
