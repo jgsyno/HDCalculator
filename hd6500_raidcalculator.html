@@ -1010,7 +1010,7 @@ function setCalcMode(mode) {
     updateViz();
   } else {
     mainViz.style.display = 'none';
-    renderUnits(); calcMulti(); refreshUnitViz();
+    renderUnits(); calcMulti();
   }
 }
 
@@ -1327,6 +1327,8 @@ function renderCacheViz(groups) {
     var allBays = vizEl.querySelectorAll('.cache-bay');
     var dragSrc = null;
     allBays.forEach(function(bay) {
+      if (bay.dataset.dndWired) return; // guard: re-renders may schedule wiring more than once
+      bay.dataset.dndWired = '1';
       bay.setAttribute('draggable', 'true');
       bay.addEventListener('dragstart', function(e) { dragSrc = bay; bay.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
       bay.addEventListener('dragend',   function()  { bay.classList.remove('dragging'); allBays.forEach(function(b){ b.classList.remove('drag-over'); }); });
