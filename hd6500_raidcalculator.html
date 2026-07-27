@@ -233,6 +233,38 @@
     .g3, .g4 { grid-template-columns: 1fr 1fr; }
     .compare-grid { grid-template-columns: 1fr; }
   }
+
+/* ---- Print / PDF ---- */
+@media print {
+  body { background: #fff !important; padding: 0; font-size: 11px; }
+  .container { max-width: 100%; }
+  /* hide interactive chrome */
+  #mode-single, #mode-multi,
+  button, .print-hide,
+  input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { display: none !important; }
+  /* print header */
+  .print-header {
+    display: block !important;
+    font-size: 11px; color: #5C6472;
+    margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1px solid #DFE1E6;
+  }
+  /* flatten form controls into plain values */
+  input[type=number], select {
+    border: none !important; background: transparent !important;
+    -webkit-appearance: none; appearance: none;
+    padding: 0 !important; font-weight: 600; color: #1A1C1F !important;
+  }
+  /* keep the colors that carry meaning */
+  .drive-bay, #viz-chassis, .legend-swatch, .card, [id^=summary-],
+  .panel, table, th, td, div {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* no splitting meaningful blocks */
+  .panel, .card, #main-viz-panel, #cache-viz-panel, table, #unit-sections > div { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
 </style>
 </head>
 <body>
@@ -248,10 +280,12 @@
   </div>
 
   <!-- Mode toggle -->
+  <div class="print-header" id="print-header" style="display:none;"></div>
   <div style="display:flex;gap:6px;margin-bottom:1.25rem;">
     <button type="button" id="mode-single" onclick="setCalcMode('single')" style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #0067E6;background:#0067E6;color:#fff;">Single RAID Group</button>
     <button type="button" id="mode-multi"  onclick="setCalcMode('multi')"  style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #C8CDD6;background:#F7F8FA;color:#5C6472;">Multiple RAID Groups</button>
-    <button type="button" id="mode-cache"  onclick="setCalcMode('cache')"  style="padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid #C8CDD6;background:#F7F8FA;color:#5C6472;">SSD Cache Sizing</button>
+    <button type="button" onclick="copyShareLink(this)" style="margin-left:auto;padding:7px 14px;font-size:12.5px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:6px;border:1px solid #C8CDD6;background:#fff;color:#5C6472;">Copy share link</button>
+    <button type="button" onclick="window.print()" style="padding:7px 14px;font-size:12.5px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:6px;border:1px solid #C8CDD6;background:#fff;color:#5C6472;">Print / PDF</button>
   </div>
 
   <!-- Single mode wrapper -->
@@ -400,23 +434,10 @@
     <p class="note" id="footnote"></p>
   </div>
 
-  <!-- Drive Bay Visualizer -->
-  <div class="panel">
-    <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
-      <span>Drive Bay Visualizer &mdash; HD6500 (60 bays)</span>
-      <div style="display:flex;gap:6px;">
-        <button class="viz-btn active" data-mode="rg" onclick="setVizMode('rg')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--blue);color:#fff;font-family:var(--sans);font-weight:500;">RAID Group</button>
-        <button class="viz-btn" data-mode="mp" onclick="setVizMode('mp')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--muted);font-family:var(--sans);font-weight:500;">Multi-Pool</button>
-      </div>
+    <div class="panel" id="single-cache-panel">
+      <div class="panel-title">SSD Cache <span style="font-weight:400;font-size:12px;color:var(--muted);">(optional)</span></div>
+      <div id="single-cache-body"></div>
     </div>
-    <div id="viz-legend" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;font-size:12px;"></div>
-    <div id="viz-chassis" style="background:#2E3742;border-radius:8px;padding:14px 10px;overflow-x:auto;transition:box-shadow 0.2s,border 0.2s;">
-      <div id="viz-volume-label" style="display:none;text-align:center;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#0067E6;margin-bottom:8px;"></div>
-      <div id="viz-grid" style="display:grid;grid-template-columns:repeat(15,1fr);gap:4px;min-width:600px;"></div>
-    </div>
-    <p style="font-size:11px;color:var(--dim);margin-top:8px;">Red drives = parity. Each color group = one RAID array (RAID Group mode) or one storage pool (Multi-Pool mode). Gray = unused bay.</p>
-    <div id="viz-summary" style="margin-top:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:13px;"></div>
-  </div>
 
   </div><!-- end single-mode -->
 
@@ -451,7 +472,7 @@
         <div class="card" style="border-top:3px solid #F59E0B;">
           <div class="card-label">SSD cache drives</div>
           <div class="card-value" style="color:#D97706;" id="summary-ssds">0</div>
-          <div class="card-sub">From SSD Cache tab</div>
+          <div class="card-sub">Configured per group</div>
         </div>
       </div>
     </div>
@@ -471,34 +492,31 @@
     </div>
   </div>
 
-  <!-- SSD Cache mode -->
-  <div id="cache-mode" style="display:none;">
-    <div class="panel">
-      <div class="panel-title">SSD Cache Sizing</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:1rem;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;">
-        Cache is sized against each RAID group&apos;s volume after Btrfs overhead. <strong>Minimum: 2.5%</strong> &middot; <strong>Optimal: 4&ndash;5%</strong> &middot; Max 6 SSD drives per group &middot; SSDs count toward 60-bay limit.
-      </div>
-      <div id="cache-source-note" style="font-size:12px;color:var(--muted);margin-bottom:1rem;"></div>
-      <div id="cache-groups"></div>
-    </div>
-    <div class="alerts" id="cache-bay-alerts"></div>
-    <div id="cache-results" style="display:none;">
-      <div class="panel">
-        <div class="panel-title">Cache summary</div>
-        <table>
-          <thead><tr><th>RAID Group</th><th>Volume (after Btrfs)</th><th>SSD drives</th><th>Cache size</th><th>Coverage</th><th>Status</th></tr></thead>
-          <tbody id="cache-table-body"></tbody>
-          <tfoot id="cache-table-foot" style="font-weight:600;background:var(--surface2);"></tfoot>
-        </table>
+  <!-- Shared bottom visualizer: main chassis (single mode) / per-unit layout (multi + cache modes) -->
+  <!-- Drive Bay Visualizer -->
+  <div class="panel" id="main-viz-panel">
+    <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>Drive Bay Visualizer &mdash; HD6500 (60 bays)</span>
+      <div style="display:flex;gap:6px;">
+        <button class="viz-btn active" data-mode="rg" onclick="setVizMode('rg')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--blue);color:#fff;font-family:var(--sans);font-weight:500;">RAID Group</button>
+        <button class="viz-btn" data-mode="mp" onclick="setVizMode('mp')" style="font-size:12px;padding:4px 12px;cursor:pointer;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--muted);font-family:var(--sans);font-weight:500;">Multi-Pool</button>
       </div>
     </div>
+    <div id="viz-legend" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;font-size:12px;"></div>
+    <div id="viz-chassis" style="background:#2E3742;border-radius:8px;padding:14px 10px;overflow-x:auto;transition:box-shadow 0.2s,border 0.2s;">
+      <div id="viz-volume-label" style="display:none;text-align:center;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#0067E6;margin-bottom:8px;"></div>
+      <div id="viz-grid" style="display:grid;grid-template-columns:repeat(15,1fr);gap:4px;min-width:600px;"></div>
+    </div>
+    <p style="font-size:11px;color:var(--dim);margin-top:8px;">Red drives = parity. Each color group = one RAID array (RAID Group mode) or one storage pool (Multi-Pool mode). Gray = unused bay.</p>
+    <div id="viz-summary" style="margin-top:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:13px;"></div>
+  </div>
+
     <div id="cache-viz-panel" style="display:none;" class="panel">
-      <div class="panel-title">Drive bay visualizer — SSD cache layout</div>
+      <div class="panel-title">Drive Bay Visualizer &mdash; unit layout (arrays, parity, SSD cache)</div>
       <div id="cache-viz-legend" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;font-size:12px;"></div>
       <div id="cache-viz-grid"></div>
       <p style="font-size:11px;color:var(--dim);margin-top:8px;">SSD cache and parity drives shown on left. HDD data drives on right. Layout is a visual convention.</p>
     </div>
-  </div>
 
 </div>
 
@@ -722,6 +740,7 @@ function calc() {
   // Store state for visualizer
   lastState = { totalDrives: totalDrives, rgArrays: rgArrays, pools: pools, parityPerArr: parityPerArr };
   updateViz();
+  renderSingleCache();
 }
 
 // ── DRIVE BAY COLORS ──
@@ -808,7 +827,12 @@ function renderViz(totalDrives, rgArrays, pools, parityPerArr, viewMode) {
       legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:' + color + '"></div><span>Pool ' + (p+1) + ' (' + poolDrives + ' drives)</span></div>';
     }
   }
+  var ssdCount = (typeof cacheConfig !== 'undefined' && cacheConfig['Single'] && cacheConfig['Single'].drives) || 0;
+  for (var sd = 0; sd < ssdCount && (totalDrives + sd) < 60; sd++) {
+    assignment[totalDrives + sd + 1] = { ssd: true, group: 'SSD cache' };
+  }
   legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:#C0392B"></div><span>Parity drives</span></div>';
+  if (ssdCount > 0) legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:#F59E0B"></div><span>SSD cache (' + ssdCount + ')</span></div>';
   legend.innerHTML += '<div class="legend-item"><div class="legend-swatch" style="background:#3d4754"></div><span>Unused bay</span></div>';
 
   var chassis = document.getElementById('viz-chassis');
@@ -830,11 +854,14 @@ function renderViz(totalDrives, rgArrays, pools, parityPerArr, viewMode) {
       div.className = 'drive-bay';
       div.textContent = bn;
 
-      if (bn > totalDrives || !assignment[bn]) {
+      if (!assignment[bn]) {
         div.classList.add('unused');
       } else {
         var info = assignment[bn];
-        if (info.isParity) {
+        if (info.ssd) {
+          div.style.background = '#F59E0B';
+          div.title = 'SSD cache drive';
+        } else if (info.isParity) {
           div.classList.add('parity');
           div.title = info.group + ' \u2014 Parity drive';
         } else {
@@ -968,18 +995,29 @@ var calcMode = 'single';
 var cacheConfig = {}; // keyed by group label
 
 function setCalcMode(mode) {
+  if (mode === 'cache') mode = 'multi'; // legacy share links
   calcMode = mode;
   document.getElementById('single-mode').style.display = mode === 'single' ? '' : 'none';
   document.getElementById('multi-mode').style.display  = mode === 'multi'  ? '' : 'none';
-  document.getElementById('cache-mode').style.display  = mode === 'cache'  ? '' : 'none';
   var sb = document.getElementById('mode-single');
   var mb = document.getElementById('mode-multi');
-  var cb = document.getElementById('mode-cache');
   sb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'single' ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
   mb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'multi'  ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
-  cb.style.cssText = 'padding:7px 20px;font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;border-radius:5px;border:1px solid ' + (mode === 'cache'  ? '#0067E6;background:#0067E6;color:#fff;' : '#C8CDD6;background:#F7F8FA;color:#5C6472;');
-  if (mode === 'multi') { renderUnits(); calcMulti(); }
-  if (mode === 'cache') renderCache();
+  var mainViz = document.getElementById('main-viz-panel');
+  if (mode === 'single') {
+    mainViz.style.display = '';
+    document.getElementById('cache-viz-panel').style.display = 'none';
+    updateViz();
+  } else {
+    mainViz.style.display = 'none';
+    renderUnits(); calcMulti(); refreshUnitViz();
+  }
+}
+
+function refreshUnitViz() {
+  var groups = getGroupsFromLastMode();
+  if (groups.length > 0) renderCacheViz(groups);
+  else document.getElementById('cache-viz-panel').style.display = 'none';
 }
 
 // ── Multi RAID Group ──
@@ -1045,104 +1083,99 @@ function getGroupsFromLastMode() {
 }
 
 function updateCacheDrives(key, val) {
-  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 0, ssdSize: 960, raidType: 1 };
   cacheConfig[key].drives = Math.min(6, Math.max(0, parseInt(val) || 0));
-  renderCache();
+  refreshCacheUI(key);
 }
 
 function updateCacheSSD(key, val) {
-  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 0, ssdSize: 960, raidType: 1 };
   cacheConfig[key].ssdSize = parseInt(val);
-  renderCache();
+  refreshCacheUI(key);
 }
 
 function updateCacheRaid(key, val) {
-  if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 0, ssdSize: 960, raidType: 1 };
   cacheConfig[key].raidType = parseInt(val);
-  renderCache();
+  refreshCacheUI(key);
 }
 
-function renderCache() {
-  var groups = getGroupsFromLastMode();
-  var noteEl = document.getElementById('cache-source-note');
-  var cacheGroupsEl = document.getElementById('cache-groups');
+function refreshCacheUI(key) {
+  if (key === 'Single') { renderSingleCache(); updateViz(); }
+  else { renderUnits(); calcMulti(); }
+}
 
-  if (groups.length === 0) {
-    cacheGroupsEl.innerHTML = '<div style="background:#E6F5FF;border:1px solid #0067E6;border-radius:6px;padding:14px 16px;font-size:13px;color:#003B99;">' +
-      '<strong>Switch to Multiple RAID Groups mode</strong> to configure SSD cache. ' +
-      'SSD cache is sized per RAID group and requires a configured group to calculate against.' +
-      '</div>';
-    document.getElementById('cache-results').style.display = 'none';
-    document.getElementById('cache-viz-panel').style.display = 'none';
-    noteEl.innerHTML = '';
-    return;
+// Shared cache control row (used by both the Single tab block and each Multi group)
+var cacheCollapsed = {};
+function isCacheCollapsed(key, cfg) {
+  if (cacheCollapsed[key] !== undefined) return cacheCollapsed[key];
+  return (cfg.drives || 0) === 0; // default: collapsed until configured
+}
+function toggleCacheRow(key) {
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 0, ssdSize: 960, raidType: 1 };
+  cacheCollapsed[key] = !isCacheCollapsed(key, cacheConfig[key]);
+  renderUnits();
+}
+
+function cacheRowHTML(key, volumeTiB, collapsible) {
+  if (!cacheConfig[key]) cacheConfig[key] = { drives: 0, ssdSize: 960, raidType: 1 };
+  var cfg = cacheConfig[key];
+  var usableTiB = cacheUsableTiB(cfg.drives, cfg.ssdSize, cfg.raidType);
+  var pct = volumeTiB > 0 ? (usableTiB / volumeTiB * 100) : 0;
+  var statusColor, statusText;
+  if (cfg.drives === 0) { statusColor = '#8F97A3'; statusText = 'No cache'; }
+  else if (pct < 2.5)   { statusColor = '#C0392B'; statusText = '\u26a0 Below minimum (2.5%)'; }
+  else if (pct >= 4 && pct <= 5) { statusColor = '#0D826F'; statusText = '\u2713 Optimal (4\u20135%)'; }
+  else if (pct > 5)     { statusColor = '#92400E'; statusText = '\u2191 Above optimal'; }
+  else                  { statusColor = '#5C6472'; statusText = '~ Minimum met'; }
+  var cacheLabel = cfg.drives === 0 ? '\u2014' : (usableTiB < 1 ? (usableTiB * 1024).toFixed(0) + ' GiB' : usableTiB.toFixed(2) + ' TiB');
+
+  var controls = '<div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-top:8px;">' +
+    '<div class="field"><label>SSD capacity</label><select onchange="updateCacheSSD(\'' + key + '\',this.value)">' +
+    SSD_SIZES.map(function(z) { return '<option value="' + z.gb + '"' + (z.gb === cfg.ssdSize ? ' selected' : '') + '>' + z.label + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="field"><label>RAID type</label><select onchange="updateCacheRaid(\'' + key + '\',this.value)">' +
+    CACHE_RAID_TYPES.map(function(r) { return '<option value="' + r.value + '"' + (r.value === cfg.raidType ? ' selected' : '') + '>' + r.label + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="field"><label>SSDs (0\u20136)</label><input type="number" value="' + cfg.drives + '" min="0" max="6" step="1" oninput="updateCacheDrives(\'' + key + '\',this.value)" onchange="updateCacheDrives(\'' + key + '\',this.value)"></div>' +
+    '<div style="padding-bottom:4px;text-align:right;min-width:130px;"><div style="font-size:15px;font-weight:600;font-family:ui-monospace,monospace;color:#1A1C1F;">' + cacheLabel + '</div>' +
+    '<div style="font-size:11px;color:' + statusColor + ';margin-top:2px;">' + (cfg.drives === 0 ? statusText : pct.toFixed(1) + '% \u00b7 ' + statusText) + '</div></div>' +
+    '</div>';
+
+  if (!collapsible) {
+    return '<div style="padding:8px 10px;background:rgba(245,158,11,0.07);border:1px dashed rgba(245,158,11,0.5);border-radius:6px;">' +
+      '<div style="font-size:11px;font-weight:600;color:#92400E;">SSD cache</div>' + controls + '</div>';
   }
 
-  noteEl.innerHTML = 'Pulled from <strong>Multiple RAID Groups</strong> mode. SSDs count toward each unit\'s 60-bay limit.';
+  var collapsed = isCacheCollapsed(key, cfg);
+  var ssdLabel = '';
+  for (var zi = 0; zi < SSD_SIZES.length; zi++) if (SSD_SIZES[zi].gb === cfg.ssdSize) ssdLabel = SSD_SIZES[zi].label;
+  var summary = cfg.drives === 0
+    ? '<span style="color:#8F97A3;">none configured</span>'
+    : '<strong>' + cfg.drives + '\u00d7 ' + ssdLabel + '</strong> \u00b7 ' + cacheLabel + ' <span style="color:' + statusColor + ';">(' + pct.toFixed(1) + '% ' + statusText + ')</span>';
+  var hideInPrint = (collapsed && cfg.drives === 0) ? ' print-hide' : '';
 
-  var unitSSDTotals = {};
-  var html = '';
-  var totalSSDs = 0, totalCacheTiB = 0;
-  var rows = '';
+  return '<div class="' + hideInPrint.trim() + '" style="padding:6px 10px;background:rgba(245,158,11,0.07);border:1px dashed rgba(245,158,11,0.5);border-radius:6px;">' +
+    '<div onclick="toggleCacheRow(\'' + key + '\')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:10px;">' +
+    '<div style="font-size:11px;font-weight:600;color:#92400E;">SSD cache <span style="font-weight:400;color:#5C6472;margin-left:6px;">' + summary + '</span></div>' +
+    '<button type="button" onclick="event.stopPropagation();toggleCacheRow(\'' + key + '\')" style="border:none;background:none;cursor:pointer;font-size:13px;color:#92400E;padding:0 4px;line-height:1;">' + (collapsed ? '\u25bc' : '\u25b2') + '</button>' +
+    '</div>' +
+    (collapsed ? '' : controls) +
+    '</div>';
+}
 
-  for (var i = 0; i < groups.length; i++) {
-    var g = groups[i];
-    var key = getCacheKey(g.label);
-    if (!cacheConfig[key]) cacheConfig[key] = { drives: 2, ssdSize: 960, raidType: 1 };
-    var cfg = cacheConfig[key];
-    var usableTiB = cacheUsableTiB(cfg.drives, cfg.ssdSize, cfg.raidType);
-    var pct = g.volumeTiB > 0 ? (usableTiB / g.volumeTiB * 100) : 0;
-    var statusColor = pct < 2.5 ? '#C0392B' : pct >= 4 && pct <= 5 ? '#0D826F' : pct > 5 ? '#92400E' : '#5C6472';
-    var statusText  = pct < 2.5 ? '\u26a0 Below minimum (2.5%)' : pct >= 4 && pct <= 5 ? '\u2713 Optimal (4\u20135%)' : pct > 5 ? '\u2191 Above optimal' : '~ Minimum met';
-    var cacheLabel  = usableTiB < 1 ? (usableTiB * 1024).toFixed(0) + ' GiB' : usableTiB.toFixed(2) + ' TiB';
-    var uIdx = g.unitIdx;
-    if (!unitSSDTotals[uIdx]) unitSSDTotals[uIdx] = 0;
-    unitSSDTotals[uIdx] += cfg.drives;
-    totalSSDs += cfg.drives;
-    totalCacheTiB += usableTiB;
-
-    html += '<div style="display:grid;grid-template-columns:200px 1fr 1fr 1fr 140px;gap:12px;align-items:end;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #DFE1E6;">' +
-      '<div style="padding-bottom:6px;"><span style="display:inline-block;width:10px;height:10px;background:' + g.color + ';border-radius:2px;margin-right:6px;"></span><strong style="font-size:13px;">' + g.label + '</strong>' +
-      '<div style="font-size:11px;color:#5C6472;margin-top:2px;">Volume: ' + g.volumeTiB.toFixed(2) + ' TiB</div>' +
-      '<div style="font-size:11px;color:#5C6472;">Min 2.5%: ' + (g.volumeTiB*0.025).toFixed(2) + ' TiB \u00b7 Opt 5%: ' + (g.volumeTiB*0.05).toFixed(2) + ' TiB</div></div>' +
-      '<div class="field"><label>SSD capacity</label><select onchange="updateCacheSSD(\'' + key + '\',this.value)">' +
-      SSD_SIZES.map(function(s) { return '<option value="' + s.gb + '"' + (s.gb === cfg.ssdSize ? ' selected' : '') + '>' + s.label + '</option>'; }).join('') +
-      '</select></div>' +
-      '<div class="field"><label>RAID type</label><select onchange="updateCacheRaid(\'' + key + '\',this.value)">' +
-      CACHE_RAID_TYPES.map(function(r) { return '<option value="' + r.value + '"' + (r.value === cfg.raidType ? ' selected' : '') + '>' + r.label + '</option>'; }).join('') +
-      '</select></div>' +
-      '<div class="field"><label>SSDs (max 6)</label><input type="number" value="' + cfg.drives + '" min="0" max="6" step="1" oninput="updateCacheDrives(\'' + key + '\',this.value)" onchange="updateCacheDrives(\'' + key + '\',this.value)"></div>' +
-      '<div style="padding-bottom:6px;"><div style="font-size:18px;font-weight:600;font-family:ui-monospace,monospace;color:#1A1C1F;">' + cacheLabel + '</div><div style="font-size:11px;color:' + statusColor + ';margin-top:3px;">' + pct.toFixed(1) + '% \u00b7 ' + statusText + '</div></div>' +
-      '</div>';
-
-    var ssdLabel = SSD_SIZES.find(function(s){ return s.gb === cfg.ssdSize; });
-    rows += '<tr><td><span style="display:inline-block;width:8px;height:8px;background:' + g.color + ';border-radius:2px;margin-right:6px;"></span>' + g.label + '</td>' +
-      '<td>' + g.volumeTiB.toFixed(2) + ' TiB</td>' +
-      '<td>' + cfg.drives + ' \u00d7 ' + (ssdLabel ? ssdLabel.label : '') + ' (' + (cfg.raidType === 1 ? 'RAID 1' : cfg.raidType === 5 ? 'RAID 5' : 'RAID 6') + ')</td>' +
-      '<td>' + cacheLabel + '</td>' +
-      '<td style="font-family:ui-monospace,monospace;">' + pct.toFixed(1) + '%</td>' +
-      '<td style="color:' + statusColor + ';font-weight:500;">' + (pct < 2.5 ? 'Below minimum' : pct >= 4 && pct <= 5 ? 'Optimal' : pct > 5 ? 'Above optimal' : 'Minimum met') + '</td></tr>';
-  }
-
-  cacheGroupsEl.innerHTML = html;
-
-  var bayAlerts = '';
-  for (var uIdx in unitSSDTotals) {
-    var unit = units[uIdx];
-    var hddTotal = unitTotalDrives(unit);
-    var ssdTotal = unitSSDTotals[uIdx];
-    var grandTotal = hddTotal + ssdTotal;
-    if (grandTotal > 60) {
-      bayAlerts += '<div class="alert alert-error">' + unit.label + ': ' + grandTotal + ' total drives (' + hddTotal + ' HDD + ' + ssdTotal + ' SSD) exceeds the 60-bay limit by ' + (grandTotal - 60) + '.</div>';
-    } else {
-      bayAlerts += '<div class="alert alert-ok">' + unit.label + ': ' + grandTotal + '/60 bays used (' + hddTotal + ' HDD + ' + ssdTotal + ' SSD cache).</div>';
-    }
-  }
-  document.getElementById('cache-bay-alerts').innerHTML = bayAlerts;
-  document.getElementById('cache-table-body').innerHTML = rows;
-  document.getElementById('cache-table-foot').innerHTML = '<tr><td colspan="2"><strong>Total</strong></td><td>' + totalSSDs + ' SSDs</td><td>' + totalCacheTiB.toFixed(2) + ' TiB</td><td colspan="2" style="color:#5C6472;font-size:11px;">' + totalSSDs + ' SSD drives toward unit bay limits</td></tr>';
-  document.getElementById('cache-results').style.display = '';
-  renderCacheViz(groups);
+function renderSingleCache() {
+  var el = document.getElementById('single-cache-body');
+  if (!el) return;
+  if (!lastState || !lastState.rgArrays || lastState.rgArrays.length === 0) { el.innerHTML = ''; return; }
+  var driveTB = parseFloat(document.getElementById('driveSize').value);
+  var vol = computeGroup(lastState.rgArrays, driveTB).afterBtrfsTiB;
+  var cfg = cacheConfig['Single'] || { drives: 0 };
+  var html = '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Sized against the combined volume: <strong>' + vol.toFixed(2) + ' TiB</strong> after Btrfs \u00b7 Min 2.5%: ' + (vol*0.025).toFixed(2) + ' TiB \u00b7 Optimal 4\u20135%: ' + (vol*0.04).toFixed(2) + '\u2013' + (vol*0.05).toFixed(2) + ' TiB \u00b7 SSDs count toward the 60-bay limit</div>';
+  html += cacheRowHTML('Single', vol);
+  var over = lastState.totalDrives + (cfg.drives || 0) - 60;
+  if (over > 0) html += '<div class="alert alert-error" style="margin-top:8px;">' + (lastState.totalDrives + cfg.drives) + ' total drives (' + lastState.totalDrives + ' HDD + ' + cfg.drives + ' SSD) exceeds the 60-bay limit by ' + over + '.</div>';
+  el.innerHTML = html;
 }
 
 function renderCacheViz(groups) {
@@ -1162,6 +1195,7 @@ function renderCacheViz(groups) {
 
   var processedUnits = {};
   var unitHtml = '';
+  var anyUnused = false;
 
   for (var i = 0; i < groups.length; i++) {
     var uIdx = groups[i].unitIdx;
@@ -1223,6 +1257,7 @@ function renderCacheViz(groups) {
     }
 
     // Render 15x4 grid matching HD6500 physical bay layout
+    if (totalHDD + totalSSD < 60) anyUnused = true;
     var overLimit = (totalHDD + totalSSD) > 60;
     var borderStyle = overLimit
       ? '2px solid #C0392B'
@@ -1251,24 +1286,32 @@ function renderCacheViz(groups) {
 
   vizEl.innerHTML = unitHtml || '<div style="font-size:13px;color:#5C6472;padding:1rem;">No units configured.</div>';
 
-  // Dynamic legend — only show what's actually in this config
-  var legendItems = [{ color: '#F59E0B', label: 'SSD cache' }, { color: '#C0392B', label: 'Parity' }];
-  var seenColors = {};
+  // Dynamic legend — one entry per group, only chips for what's actually present
+  var legendItems = [];
+  var anySSD = groups.some(function(g) {
+    var c = cacheConfig[getCacheKey(g.label)];
+    return c && c.drives > 0;
+  });
+  if (anySSD) legendItems.push({ color: '#F59E0B', label: 'SSD cache' });
+  legendItems.push({ color: '#C0392B', label: 'Parity' });
+  var processedUnits2 = {};
   var aIdx2 = 0;
   for (var i = 0; i < groups.length; i++) {
     var uIdx2 = groups[i].unitIdx;
+    if (processedUnits2[uIdx2]) continue;
+    processedUnits2[uIdx2] = true;
     var unit2 = units[uIdx2];
     var unitGroups2 = groups.filter(function(x){ return x.unitIdx === uIdx2; });
     for (var j = 0; j < unitGroups2.length; j++) {
       var grp2 = unit2.groups[unitGroups2[j].groupIdx];
-      if (!grp2 || grp2.drives < 4) continue;
       var c = ARRAY_COLORS[aIdx2 % ARRAY_COLORS.length];
-      if (!seenColors[c]) { seenColors[c] = true; legendItems.push({ color: c, label: unitGroups2[j].label }); }
-      aIdx2++;
+      aIdx2++; // advance in lockstep with the bay color assignment
+      if (!grp2 || grp2.drives < 4) continue;
+      legendItems.push({ color: c, label: unitGroups2[j].label + ' (' + grp2.drives + ' drives)' });
     }
   }
   if (units.some(function(u){ return (u.hotSpares||0) > 0; })) legendItems.push({ color: '#8F97A3', label: 'Hot spare' });
-  legendItems.push({ color: '#3d4754', label: 'Unused' });
+  if (anyUnused) legendItems.push({ color: '#3d4754', label: 'Unused' });
   legEl.innerHTML = legendItems.map(function(l) {
     return '<div class="legend-item"><div class="legend-swatch" style="background:' + l.color + '"></div><span>' + l.label + '</span></div>';
   }).join('');
@@ -1439,6 +1482,14 @@ function renderUnits() {
           '</select></div>' +
           (unit.groups.length > 1 ? '<div style="padding-bottom:6px;"><button type="button" onclick="removeGroupFromUnit(' + u + ',' + g + ')" style="padding:5px 10px;font-size:12px;cursor:pointer;border-radius:4px;border:1px solid #C8CDD6;background:#fff;color:#C0392B;font-family:inherit;">Remove</button></div>' : '<div></div>') +
           '</div>';
+
+        // Inline SSD cache row for this group
+        if (!tooFew) {
+          var gArrays = buildArrays(grp.drives, grp.maxPerArray, 2);
+          var gVol = computeGroup(gArrays, grp.driveSize).afterBtrfsTiB;
+          var gKey = getCacheKey(unit.label + ' \u2014 Group ' + (g+1));
+          html += '<div style="margin:0 0 12px 80px;">' + cacheRowHTML(gKey, gVol, true) + '</div>';
+        }
       }
 
       // Hot spare row
@@ -1562,12 +1613,87 @@ function calcMulti() {
   document.getElementById('summary-empty-bays').textContent = Math.max(0, totalMaxBays - totalBaysUsed - totalSSDs);
   document.getElementById('summary-ssds').textContent = totalSSDs;
   document.getElementById('multi-bay-summary').style.display = '';
+  if (calcMode === 'multi') refreshUnitViz();
 }
 
+
+// ---- Share URL state ----
+var SINGLE_IDS = ['targetCapacity','targetDriveSize','targetRaidType','targetMaxPerArray','totalDrives','driveSize','raidType','maxPerArray','numPools'];
+
+function buildShareURL() {
+  var state = {
+    m: calcMode,
+    tu: targetUnit,
+    vz: document.querySelector('.viz-btn.active') ? document.querySelector('.viz-btn.active').dataset.mode : 'rg',
+    s: {},
+    u: units.map(function(un) { return { h: un.hotSpares, g: un.groups.map(function(g) { return [g.drives, g.driveSize, g.maxPerArray]; }) }; }),
+    c: cacheConfig
+  };
+  SINGLE_IDS.forEach(function(id) { var el = document.getElementById(id); if (el) state.s[id] = el.value; });
+  var enc = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  var base = (location.origin !== 'null' && location.protocol !== 'file:')
+    ? location.origin + location.pathname
+    : location.href.split('?')[0];
+  return base + '?cfg=' + enc;
+}
+
+function copyShareLink(btn) {
+  var url = buildShareURL();
+  var original = btn.textContent;
+  function flash() {
+    btn.textContent = 'Link copied \u2713';
+    btn.style.borderColor = '#0D826F'; btn.style.color = '#0D826F';
+    setTimeout(function() { btn.textContent = original; btn.style.borderColor = '#C8CDD6'; btn.style.color = '#5C6472'; }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(flash, function() { fallbackCopy(url); flash(); });
+  } else { fallbackCopy(url); flash(); }
+}
+
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}
+
+function applyURLState() {
+  var params = new URLSearchParams(location.search);
+  if (!params.has('cfg')) return;
+  try {
+    var state = JSON.parse(decodeURIComponent(escape(atob(params.get('cfg')))));
+    if (state.s) SINGLE_IDS.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && state.s[id] !== undefined) el.value = state.s[id];
+    });
+    if (state.u && state.u.length) {
+      units = state.u.slice(0, 5).map(function(un, idx) {
+        return {
+          label: UNIT_LABELS[idx], color: UNIT_COLORS[idx], colorDim: UNIT_COLORS_DIM[idx], collapsed: false,
+          hotSpares: un.h || 0,
+          groups: (un.g || []).map(function(g) { return { drives: g[0], driveSize: g[1], maxPerArray: g[2] }; })
+        };
+      });
+    }
+    if (state.c) cacheConfig = state.c;
+    if (state.tu) setUnit(state.tu);
+    if (state.vz) setVizMode(state.vz);
+    if (state.m) setCalcMode(state.m);
+  } catch (e) { /* malformed cfg param: ignore and load defaults */ }
+}
+
+window.addEventListener('beforeprint', function() {
+  var now = new Date();
+  document.getElementById('print-header').textContent =
+    'HD6500 RAID Calculator \u00b7 Generated ' + now.toLocaleDateString() + ' \u00b7 Mode: ' +
+    (calcMode === 'single' ? 'Single RAID Group' : 'Multiple RAID Groups') + ' \u00b7 Synology SE field tool';
+});
 
 calc();
 renderUnits();
 calcMulti();
+applyURLState();
 </script>
 </body>
 </html>
